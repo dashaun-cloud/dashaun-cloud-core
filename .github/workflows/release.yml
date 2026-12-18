@@ -3,29 +3,47 @@ name: release
 # Push a tag like v1.2.3. The maven-git-versioning-extension turns the tag into
 # project version 1.2.3, so the JAR, the embedded SBOM and the GitHub Release
 # all carry the same version as the tag.
+#
+# workflow_dispatch rebuilds an existing tag, for example after a failed run.
+# Its assets replace the ones already on that tag's release.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, for example v1.2.3"
+        required: true
+        type: string
 
-permissions:
-  contents: write
+# Nothing by default; each job asks for what it needs.
+permissions: {}
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release and upload its assets
+      id-token: write      # OIDC token for Sigstore signing of attestations
+      attestations: write  # store the attestations on this repository
     env:
+      TAG: ${{ inputs.tag || github.ref_name }}
       # Tells the versioning extension which tag is being built, even if
       # several tags point at the same commit.
-      VERSIONING_GIT_TAG: ${{ github.ref_name }}
+      VERSIONING_GIT_TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.TAG }}
           # Full history and tags, needed for describe.tag.* versions
           fetch-depth: 0
 
@@ -39,16 +57,21 @@ jobs:
       - name: Check that the Maven version matches the tag
         id: version
         run: |
-          tag="${GITHUB_REF_NAME}"
-          expected="${tag#v}"
+          case "${TAG}" in
+            v*) ;;
+            *) echo "::error::Tag ${TAG} does not start with v"; exit 1 ;;
+          esac
+          expected="${TAG#v}"
           actual="$(./mvnw -q -B help:evaluate -Dexpression=project.version -DforceStdout)"
-          echo "tag=${tag} expected=${expected} maven=${actual}"
+          echo "tag=${TAG} expected=${expected} maven=${actual}"
           if [ "${actual}" != "${expected}" ]; then
-            echo "::error::Maven version ${actual} does not match tag ${tag}"
+            echo "::error::Maven version ${actual} does not match tag ${TAG}"
             exit 1
           fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${actual}" >> "$GITHUB_OUTPUT"
 
+      # verify includes package, plus the unit, modularity and Testcontainers tests.
       - name: Build, test and generate SBOM
         run: ./mvnw -B clean verify
 
@@ -57,11 +80,35 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # The executable JAR: skip plain, sources, javadoc and test JARs.
+          mapfile -t jars < <(find target -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-tests.jar')
+          if [ "${#jars[@]}" -ne 1 ]; then
+            echo "::error::Expected one executable JAR in target/, found ${#jars[@]}: ${jars[*]}"
+            exit 1
+          fi
+
+          # The CycloneDX JSON SBOM. Spring Boot's parent writes it to
+          # target/classes/META-INF/sbom/application.cdx.json; the other paths
+          # are the plugin's standalone defaults.
+          src_sbom=""
+          for candidate in \
+              target/classes/META-INF/sbom/application.cdx.json \
+              target/application.cdx.json \
+              target/bom.json; do
+            if [ -f "${candidate}" ]; then src_sbom="${candidate}"; break; fi
+          done
+          if [ -z "${src_sbom}" ]; then
+            echo "::error::No CycloneDX JSON SBOM found under target/"
+            exit 1
+          fi
+          echo "jar=${jars[0]} sbom=${src_sbom}"
+
           mkdir -p dist
           jar="dist/dashaun-cloud-core-${VERSION}.jar"
           sbom="dist/dashaun-cloud-core-${VERSION}.cdx.json"
-          cp target/dashaun-cloud-core.jar "${jar}"
-          cp target/classes/META-INF/sbom/application.cdx.json "${sbom}"
+          cp "${jars[0]}" "${jar}"
+          cp "${src_sbom}" "${sbom}"
 
           # The SBOM must describe this exact version
           sbom_version="$(jq -r '.metadata.component.version' "${sbom}")"
@@ -72,21 +119,68 @@ jobs:
           # The SBOM inside the JAR must be the same file
           unzip -p "${jar}" META-INF/sbom/application.cdx.json | cmp - "${sbom}"
 
-          (cd dist && sha256sum * > SHA256SUMS)
+          # VEX documents, if the repository has any
+          shopt -s nullglob
+          for vex in vex/*.vex.json; do
+            cp "${vex}" "dist/$(basename "${vex}")"
+          done
+
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          echo "jar=${jar}" >> "$GITHUB_OUTPUT"
           echo "sbom=${sbom}" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release
+      - name: Attest build provenance
+        id: provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.assets.outputs.jar }}
+
+      - name: Attest SBOM
+        id: sbom-attestation
+        # The action reads the SBOM and records it with the CycloneDX
+        # predicate type https://cyclonedx.org/bom; it has no input for the type.
+        uses: actions/attest-sbom@v2
+        with:
+          subject-path: ${{ steps.assets.outputs.jar }}
+          sbom-path: ${{ steps.assets.outputs.sbom }}
+
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          JAR: ${{ steps.assets.outputs.jar }}
+          PROVENANCE_URL: ${{ steps.provenance.outputs.attestation-url }}
+          SBOM_ATTESTATION_URL: ${{ steps.sbom-attestation.outputs.attestation-url }}
         run: |
-          prerelease=""
-          case "${VERSION}" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "dashaun-cloud-core ${VERSION}" \
-            --generate-notes \
-            --verify-tag \
-            ${prerelease}
+          jar_name="$(basename "${JAR}")"
+          {
+            echo "## Supply chain"
+            echo
+            echo "- Build provenance attestation: ${PROVENANCE_URL}"
+            echo "- SBOM attestation: ${SBOM_ATTESTATION_URL}"
+            echo "- CycloneDX SBOM: \`dashaun-cloud-core-${VERSION}.cdx.json\` (also embedded in the JAR at \`META-INF/sbom/application.cdx.json\`)"
+            echo
+            echo "Verify the JAR before deploying it:"
+            echo
+            echo '```sh'
+            echo "gh release download ${TAG} --repo ${GITHUB_REPOSITORY} --pattern ${jar_name}"
+            echo "gh attestation verify ${jar_name} --owner ${GITHUB_REPOSITORY_OWNER}"
+            echo '```'
+          } > release-notes.md
+
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+            gh release edit "${TAG}" --notes-file release-notes.md
+          else
+            prerelease=""
+            case "${VERSION}" in *-*) prerelease="--prerelease" ;; esac
+            gh release create "${TAG}" dist/* \
+              --title "dashaun-cloud-core ${VERSION}" \
+              --notes-file release-notes.md \
+              --generate-notes \
+              --verify-tag \
+              ${prerelease}
+          fi
 
       - name: Upload SBOM to Dependency-Track
         env:
@@ -105,3 +199,23 @@ jobs:
             --form-string "projectVersion=${VERSION}" \
             --form-string "autoCreate=true" \
             -F "bom=@${SBOM}"
+
+  # Checks the published JAR the way a consumer would: download it from the
+  # release and verify both attestations against the release workflow.
+  verify:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          sparse-checkout: scripts
+
+      - name: Verify provenance and SBOM attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/verify-provenance.sh "${{ needs.release.outputs.tag }}"

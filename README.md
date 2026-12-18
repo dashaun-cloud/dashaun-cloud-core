@@ -106,9 +106,47 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-The [release workflow](.github/workflows/release.yml) fails if the Maven version differs from the tag. It runs `./mvnw verify` and checks that the CycloneDX SBOM reports the same version and matches the copy embedded in the JAR. It then creates a GitHub Release with the JAR, the SBOM, and `SHA256SUMS`. Tags with a suffix, such as `v1.3.0-RC1`, become pre-releases. When the `DTRACK_URL` and `DTRACK_API_KEY` repository secrets are set, the workflow also uploads the SBOM to Dependency-Track.
+The [release workflow](.github/workflows/release.yml) fails if the Maven version differs from the tag. It runs `./mvnw verify` and checks that the CycloneDX SBOM reports the same version and matches the copy embedded in the JAR. It attests the JAR's build provenance and SBOM (see [Supply chain and provenance](#supply-chain-and-provenance)), then creates a GitHub Release with the JAR, the SBOM, any VEX files, and `SHA256SUMS`. Tags with a suffix, such as `v1.3.0-RC1`, become pre-releases. When the `DTRACK_URL` and `DTRACK_API_KEY` repository secrets are set, the workflow also uploads the SBOM to Dependency-Track.
+
+To rebuild a tag that already exists, for example after a failed run, start the workflow from the **Actions** tab with **Run workflow** and enter the tag. The new assets and notes replace the ones on that release.
 
 The extension rewrites POM versions during every Maven run, which makes Spring Application Advisor's `upgrade-plan apply` silently discard its changes. Setting `VERSIONING_DISABLE=true` turns the extension off for one run, so try that before running Advisor (not yet tested with Advisor itself).
+
+### Supply chain and provenance
+
+Each release JAR carries two [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), signed with Sigstore and stored on this repository:
+
+- SLSA build provenance, which records the commit, the tag, and the workflow run that built the JAR.
+- An SBOM attestation that binds the CycloneDX SBOM to the JAR's digest, with predicate type `https://cyclonedx.org/bom`.
+
+The release also attaches the SBOM as `dashaun-cloud-core-<version>.cdx.json`. It is the same file as `META-INF/sbom/application.cdx.json` inside the JAR, which the app serves at `/actuator/sbom/application`. Any `vex/*.vex.json` files in the repository are attached as well.
+
+Verify a JAR before you run `cf push`. The script accepts a downloaded JAR or a tag, and checks both attestations against this repository's release workflow on a GitHub-hosted runner:
+
+```sh
+scripts/verify-provenance.sh v1.2.3
+scripts/verify-provenance.sh ~/Downloads/dashaun-cloud-core-1.2.3.jar
+```
+
+It runs `gh` with your login, so `gh auth login` first. To verify by hand:
+
+```sh
+gh release download v1.2.3 --repo dashaun-cloud/dashaun-cloud-core --pattern 'dashaun-cloud-core-1.2.3.jar'
+gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud
+gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud --predicate-type https://cyclonedx.org/bom
+```
+
+The workflow's `verify` job runs the same script against the published release, so a release whose attestations do not verify shows a failed run.
+
+The release job needs three permissions, set in the workflow rather than in repository settings:
+
+| Permission | Why |
+|---|---|
+| `contents: write` | Creates the GitHub Release and uploads its assets. |
+| `id-token: write` | Requests the OIDC token that Sigstore uses to sign the attestations. Without it, the attest steps fail. |
+| `attestations: write` | Stores the signed attestations on the repository so `gh attestation verify` can find them. |
+
+The workflow grants no permissions by default, and the `verify` job only reads contents and attestations. Artifact attestations work on public repositories on every plan; private repositories need GitHub Enterprise Cloud.
 
 ## How do I deploy to Cloud Foundry?
 
