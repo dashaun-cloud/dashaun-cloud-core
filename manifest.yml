@@ -1,0 +1,10 @@
+applications:
+  - name: dashaun-cloud-core
+    memory: 1G
+    path: target/dashaun-cloud-core.jar
+    buildpacks:
+      - java_buildpack
+    health-check-type: http
+    health-check-http-endpoint: /actuator/health
+    env:
+      BP_JAVA_VERSION: "25"

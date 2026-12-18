@@ -1,0 +1,27 @@
+<configuration xmlns="https://github.com/qoomon/maven-git-versioning-extension"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="https://github.com/qoomon/maven-git-versioning-extension https://qoomon.github.io/maven-git-versioning-extension/configuration-9.4.0.xsd">
+
+    <refs considerTagsOnBranches="true">
+        <!-- Release: tag v1.2.3 builds version 1.2.3 -->
+        <ref type="tag">
+            <pattern><![CDATA[v(?<version>\d+\.\d+\.\d+.*)]]></pattern>
+            <version>${ref.version}</version>
+        </ref>
+        <!-- main: next patch after the latest release tag, as a SNAPSHOT -->
+        <ref type="branch">
+            <pattern>main</pattern>
+            <version>${describe.tag.version.major}.${describe.tag.version.minor}.${describe.tag.version.patch.next}-SNAPSHOT</version>
+        </ref>
+        <!-- any other branch: latest release plus the branch name, as a SNAPSHOT -->
+        <ref type="branch">
+            <pattern><![CDATA[(?<branch>.+)]]></pattern>
+            <version>${describe.tag.version}-${ref.branch.slug}-SNAPSHOT</version>
+        </ref>
+    </refs>
+
+    <!-- detached HEAD that is not on a tag -->
+    <rev>
+        <version>${commit.short}-SNAPSHOT</version>
+    </rev>
+</configuration>

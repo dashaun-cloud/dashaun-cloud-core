@@ -1,0 +1,107 @@
+name: release
+
+# Push a tag like v1.2.3. The maven-git-versioning-extension turns the tag into
+# project version 1.2.3, so the JAR, the embedded SBOM and the GitHub Release
+# all carry the same version as the tag.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Tells the versioning extension which tag is being built, even if
+      # several tags point at the same commit.
+      VERSIONING_GIT_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history and tags, needed for describe.tag.* versions
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: liberica
+          java-version: "25"
+          cache: maven
+
+      - name: Check that the Maven version matches the tag
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          expected="${tag#v}"
+          actual="$(./mvnw -q -B help:evaluate -Dexpression=project.version -DforceStdout)"
+          echo "tag=${tag} expected=${expected} maven=${actual}"
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::Maven version ${actual} does not match tag ${tag}"
+            exit 1
+          fi
+          echo "version=${actual}" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and generate SBOM
+        run: ./mvnw -B clean verify
+
+      - name: Collect release assets
+        id: assets
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          jar="dist/dashaun-cloud-core-${VERSION}.jar"
+          sbom="dist/dashaun-cloud-core-${VERSION}.cdx.json"
+          cp target/dashaun-cloud-core.jar "${jar}"
+          cp target/classes/META-INF/sbom/application.cdx.json "${sbom}"
+
+          # The SBOM must describe this exact version
+          sbom_version="$(jq -r '.metadata.component.version' "${sbom}")"
+          if [ "${sbom_version}" != "${VERSION}" ]; then
+            echo "::error::SBOM version ${sbom_version} does not match ${VERSION}"
+            exit 1
+          fi
+          # The SBOM inside the JAR must be the same file
+          unzip -p "${jar}" META-INF/sbom/application.cdx.json | cmp - "${sbom}"
+
+          (cd dist && sha256sum * > SHA256SUMS)
+          echo "sbom=${sbom}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          prerelease=""
+          case "${VERSION}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "dashaun-cloud-core ${VERSION}" \
+            --generate-notes \
+            --verify-tag \
+            ${prerelease}
+
+      - name: Upload SBOM to Dependency-Track
+        env:
+          DTRACK_URL: ${{ secrets.DTRACK_URL }}
+          DTRACK_API_KEY: ${{ secrets.DTRACK_API_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SBOM: ${{ steps.assets.outputs.sbom }}
+        run: |
+          if [ -z "${DTRACK_URL}" ] || [ -z "${DTRACK_API_KEY}" ]; then
+            echo "::warning::DTRACK_URL or DTRACK_API_KEY not set, skipping Dependency-Track upload"
+            exit 0
+          fi
+          curl -fsS -X POST "${DTRACK_URL%/}/api/v1/bom" \
+            -H "X-Api-Key: ${DTRACK_API_KEY}" \
+            --form-string "projectName=dashaun-cloud-core" \
+            --form-string "projectVersion=${VERSION}" \
+            --form-string "autoCreate=true" \
+            -F "bom=@${SBOM}"

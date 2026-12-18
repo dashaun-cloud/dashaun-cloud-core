@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: dashaun-cloud-core
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true
+
+server:
+  port: ${PORT:8080}
+
+chronicle:
+  api-key: ${CHRONICLE_API_KEY:}
+  github:
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
+    default-domain: ${CHRONICLE_GITHUB_DEFAULT_DOMAIN:dashaun.cloud}
+    # Chronicle domain per repository (owner/repo) or per owner, for example:
+    # domains:
+    #   "[dashaun-group/site]": dashaun.group
+    #   "[dashaun-cc]": dashaun.cc
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,sbom
+  info:
+    git:
+      # simple = branch, commit id, commit time; full would also publish committer name and email
+      mode: simple
+    java:
+      enabled: true
+    os:
+      enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: otlp
+logging:
+  config: classpath:logback-otlp.xml
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: true
+  opentelemetry:
+    enabled: true
