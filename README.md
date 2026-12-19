@@ -106,9 +106,14 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-The [release workflow](.github/workflows/release.yml) joins the tailnet with `tailscale/github-action@v4` so the runner can reach Nexus on tetsube (`100.126.251.110:8081`). It fails if the Maven version differs from the tag. It runs `./mvnw -B -s .mvn/settings-ci.xml clean verify` and checks that the CycloneDX SBOM reports the same version and matches the copy embedded in the JAR. It attests the JAR's build provenance and SBOM (see [Supply chain and provenance](#supply-chain-and-provenance)), deploys that exact JAR privately to the `maven-releases` hosted repository on tetsube Nexus, and creates a public GitHub Release with only the CycloneDX SBOM, any `vex/*.vex.json` files, the Sigstore provenance bundle (`.provenance.intoto.jsonl`), and `SHA256SUMS`. The executable JAR is never attached to the public GitHub Release. Tags with a suffix, such as `v1.3.0-RC1`, become pre-releases. When the `DTRACK_URL` and `DTRACK_API_KEY` repository secrets are set, the workflow also uploads the SBOM to Dependency-Track.
+The [release workflow](.github/workflows/release.yml) delegates to the central isolated SLSA Build Level 3 reusable workflow (`dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml@v1`). Build, attestation, publishing, and verification run on separate ephemeral GitHub-hosted runners with pinned action SHAs and no shared Maven cache:
 
-Required repository secrets for releases:
+1. **Build (`contents: read` only):** Joins the tailnet with `tailscale/github-action` (`tag:ci`), verifies the Maven version matches the tag, runs `./mvnw clean verify` against the tetsube Nexus mirror (`100.126.251.110:8081`), checks that the CycloneDX SBOM reports the exact version and matches the copy embedded in the JAR, and uploads the staged bundle.
+2. **Attest (`id-token: write`, `attestations: write`, no repo code executed):** Verifies the JAR SHA-256 digest and signs both the SLSA build provenance attestation and CycloneDX SBOM attestation with Sigstore.
+3. **Publish (`contents: write`, no repo code executed):** Deploys the attested JAR privately to `maven-releases` on tetsube Nexus, creates a public GitHub Release with only the CycloneDX SBOM, any `vex/*.vex.json` files, the Sigstore provenance bundle (`.provenance.intoto.jsonl`), and `SHA256SUMS`, and uploads the SBOM to OWASP Dependency-Track when `DTRACK_API_KEY` is configured. The executable JAR is never attached to the public GitHub Release.
+4. **Verify (`contents: read`, `attestations: read`):** Confirms the public GitHub Release contains no `.jar` asset, fetches the JAR from tetsube Nexus, and verifies both attestations against the central reusable signer workflow.
+
+Required organization or repository secrets for releases:
 
 | Secret | Purpose |
 | --- | --- |
@@ -116,8 +121,7 @@ Required repository secrets for releases:
 | `TS_OAUTH_SECRET` | Tailscale OAuth client secret (Tailscale ACL must allow `tag:ci` to reach `tetsube:8081`). |
 | `NEXUS_DEPLOY_USERNAME` | Least-privilege Nexus user (`ci-deploy`) allowed to publish to `maven-releases`. |
 | `NEXUS_DEPLOY_PASSWORD` | Password for the Nexus deploy user. |
-| `DTRACK_URL` | Optional OWASP Dependency-Track base URL. |
-| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key. |
+| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key (override endpoint with `DTRACK_URL` variable). |
 
 To rebuild a tag that already exists before it has been deployed to `maven-releases` (which uses `ALLOW_ONCE`), start the workflow from the **Actions** tab with **Run workflow** and enter the tag. The new assets and notes replace the ones on that release.
 
@@ -125,14 +129,14 @@ The extension rewrites POM versions during every Maven run, which makes Spring A
 
 ### Supply chain and provenance
 
-Each release JAR carries two [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), signed with Sigstore and stored on this repository:
+Each release JAR carries two SLSA Build Level 3 [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), signed with Sigstore by `dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml` and stored on this repository:
 
-- SLSA build provenance, which records the commit, the tag, and the workflow run that built the JAR. The workflow also attaches the Sigstore bundle to the GitHub Release as `dashaun-cloud-core-<version>.provenance.intoto.jsonl`.
+- SLSA build provenance, which records the commit, the tag, and the isolated reusable workflow run that built the JAR. The workflow also attaches the Sigstore bundle to the GitHub Release as `dashaun-cloud-core-<version>.provenance.intoto.jsonl`.
 - An SBOM attestation that binds the CycloneDX SBOM to the JAR's digest, with predicate type `https://cyclonedx.org/bom`.
 
 The public release attaches the SBOM as `dashaun-cloud-core-<version>.cdx.json` (the same file as `META-INF/sbom/application.cdx.json` inside the JAR, which the app serves at `/actuator/sbom/application`), any `vex/*.vex.json` files in the repository, the provenance bundle, and `SHA256SUMS`. The JAR itself is published privately to tetsube Nexus under `cloud.dashaun:dashaun-cloud-core:<version>` in `maven-releases`.
 
-Verify a JAR from Nexus before you run `cf push`. The script accepts a local JAR path or a tag (which downloads the JAR from tetsube Nexus over the tailnet), and checks both attestations against this repository's release workflow on a GitHub-hosted runner:
+Verify a JAR from Nexus before you run `cf push`. The script accepts a local JAR path or a tag (which downloads the JAR from tetsube Nexus over the tailnet), and checks both attestations against the central reusable signer workflow on GitHub-hosted runners:
 
 ```sh
 scripts/verify-provenance.sh v1.2.3
@@ -143,11 +147,18 @@ It runs `gh` with your login, so `gh auth login` first. Set `NEXUS_URL` or `NEXU
 
 ```sh
 curl -fsSLO http://tetsube:8081/repository/maven-releases/cloud/dashaun/dashaun-cloud-core/1.2.3/dashaun-cloud-core-1.2.3.jar
-gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud
-gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud --predicate-type https://cyclonedx.org/bom
+gh attestation verify dashaun-cloud-core-1.2.3.jar \
+  --repo dashaun-cloud/dashaun-cloud-core \
+  --signer-workflow dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml \
+  --deny-self-hosted-runners
+gh attestation verify dashaun-cloud-core-1.2.3.jar \
+  --repo dashaun-cloud/dashaun-cloud-core \
+  --signer-workflow dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml \
+  --deny-self-hosted-runners \
+  --predicate-type https://cyclonedx.org/bom
 ```
 
-The workflow's `verify` job joins the tailnet, confirms the public GitHub Release contains the SBOM and provenance bundle without any `.jar` asset, and runs the same verification script against the JAR fetched from tetsube Nexus.
+The workflow's `verify` job joins the tailnet, confirms the public GitHub Release contains the SBOM and provenance bundle without any `.jar` asset, and verifies the JAR fetched from tetsube Nexus against the same policy.
 
 The release job needs three permissions, set in the workflow rather than in repository settings:
 

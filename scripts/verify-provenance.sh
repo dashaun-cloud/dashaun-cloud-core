@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Verifies the GitHub Artifact Attestations of a dashaun-cloud-core JAR before
-# it is deployed: the SLSA build provenance and the CycloneDX SBOM attestation,
-# both of which must come from this repository's release workflow on a
-# GitHub-hosted runner.
+# Verifies the SLSA Build Level 3 GitHub Artifact Attestations of a
+# dashaun-cloud-core JAR before deployment: SLSA build provenance and CycloneDX
+# SBOM attestation, both signed by the central isolated reusable workflow in
+# dashaun-cloud/.github on GitHub-hosted runners.
 #
 # Usage:
 #   scripts/verify-provenance.sh <path/to/dashaun-cloud-core-X.Y.Z.jar>
@@ -19,7 +19,7 @@ set -euo pipefail
 
 OWNER="${OWNER:-dashaun-cloud}"
 REPO="${REPO:-${OWNER}/dashaun-cloud-core}"
-SIGNER_WORKFLOW="${REPO}/.github/workflows/release.yml"
+SIGNER_WORKFLOW="${SIGNER_WORKFLOW:-dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml}"
 CYCLONEDX_PREDICATE="https://cyclonedx.org/bom"
 NEXUS_URL="${NEXUS_URL:-http://tetsube:8081}"
 NEXUS_RELEASE_REPO="${NEXUS_RELEASE_REPO:-maven-releases}"
@@ -46,12 +46,16 @@ else
     jar="${download_dir}/${jar_name}"
 fi
 
-common=(--owner "${OWNER}" --signer-workflow "${SIGNER_WORKFLOW}" --deny-self-hosted-runners)
+common=(
+    --repo "${REPO}"
+    --signer-workflow "${SIGNER_WORKFLOW}"
+    --deny-self-hosted-runners
+)
 
-echo "Verifying build provenance for ${jar}"
+echo "Verifying SLSA L3 build provenance for ${jar}"
 gh attestation verify "${jar}" "${common[@]}"
 
 echo "Verifying CycloneDX SBOM attestation for ${jar}"
 gh attestation verify "${jar}" "${common[@]}" --predicate-type "${CYCLONEDX_PREDICATE}"
 
-echo "OK: ${jar} has verified provenance and SBOM attestations from ${SIGNER_WORKFLOW}"
+echo "OK: ${jar} has verified SLSA L3 provenance and SBOM attestations from ${SIGNER_WORKFLOW}"
