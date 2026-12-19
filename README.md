@@ -106,9 +106,20 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-The [release workflow](.github/workflows/release.yml) fails if the Maven version differs from the tag. It runs `./mvnw verify` and checks that the CycloneDX SBOM reports the same version and matches the copy embedded in the JAR. It attests the JAR's build provenance and SBOM (see [Supply chain and provenance](#supply-chain-and-provenance)), then creates a GitHub Release with the JAR, the SBOM, any VEX files, and `SHA256SUMS`. Tags with a suffix, such as `v1.3.0-RC1`, become pre-releases. When the `DTRACK_URL` and `DTRACK_API_KEY` repository secrets are set, the workflow also uploads the SBOM to Dependency-Track.
+The [release workflow](.github/workflows/release.yml) joins the tailnet with `tailscale/github-action@v4` so the runner can reach Nexus on tetsube (`100.126.251.110:8081`). It fails if the Maven version differs from the tag. It runs `./mvnw -B -s .mvn/settings-ci.xml clean verify` and checks that the CycloneDX SBOM reports the same version and matches the copy embedded in the JAR. It attests the JAR's build provenance and SBOM (see [Supply chain and provenance](#supply-chain-and-provenance)), deploys that exact JAR privately to the `maven-releases` hosted repository on tetsube Nexus, and creates a public GitHub Release with only the CycloneDX SBOM, any `vex/*.vex.json` files, the Sigstore provenance bundle (`.provenance.intoto.jsonl`), and `SHA256SUMS`. The executable JAR is never attached to the public GitHub Release. Tags with a suffix, such as `v1.3.0-RC1`, become pre-releases. When the `DTRACK_URL` and `DTRACK_API_KEY` repository secrets are set, the workflow also uploads the SBOM to Dependency-Track.
 
-To rebuild a tag that already exists, for example after a failed run, start the workflow from the **Actions** tab with **Run workflow** and enter the tag. The new assets and notes replace the ones on that release.
+Required repository secrets for releases:
+
+| Secret | Purpose |
+| --- | --- |
+| `TS_OAUTH_CLIENT_ID` | Tailscale OAuth client ID with `auth_keys` scope and `tag:ci`. |
+| `TS_OAUTH_SECRET` | Tailscale OAuth client secret (Tailscale ACL must allow `tag:ci` to reach `tetsube:8081`). |
+| `NEXUS_DEPLOY_USERNAME` | Least-privilege Nexus user (`ci-deploy`) allowed to publish to `maven-releases`. |
+| `NEXUS_DEPLOY_PASSWORD` | Password for the Nexus deploy user. |
+| `DTRACK_URL` | Optional OWASP Dependency-Track base URL. |
+| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key. |
+
+To rebuild a tag that already exists before it has been deployed to `maven-releases` (which uses `ALLOW_ONCE`), start the workflow from the **Actions** tab with **Run workflow** and enter the tag. The new assets and notes replace the ones on that release.
 
 The extension rewrites POM versions during every Maven run, which makes Spring Application Advisor's `upgrade-plan apply` silently discard its changes. Setting `VERSIONING_DISABLE=true` turns the extension off for one run, so try that before running Advisor (not yet tested with Advisor itself).
 
@@ -116,27 +127,27 @@ The extension rewrites POM versions during every Maven run, which makes Spring A
 
 Each release JAR carries two [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), signed with Sigstore and stored on this repository:
 
-- SLSA build provenance, which records the commit, the tag, and the workflow run that built the JAR.
+- SLSA build provenance, which records the commit, the tag, and the workflow run that built the JAR. The workflow also attaches the Sigstore bundle to the GitHub Release as `dashaun-cloud-core-<version>.provenance.intoto.jsonl`.
 - An SBOM attestation that binds the CycloneDX SBOM to the JAR's digest, with predicate type `https://cyclonedx.org/bom`.
 
-The release also attaches the SBOM as `dashaun-cloud-core-<version>.cdx.json`. It is the same file as `META-INF/sbom/application.cdx.json` inside the JAR, which the app serves at `/actuator/sbom/application`. Any `vex/*.vex.json` files in the repository are attached as well.
+The public release attaches the SBOM as `dashaun-cloud-core-<version>.cdx.json` (the same file as `META-INF/sbom/application.cdx.json` inside the JAR, which the app serves at `/actuator/sbom/application`), any `vex/*.vex.json` files in the repository, the provenance bundle, and `SHA256SUMS`. The JAR itself is published privately to tetsube Nexus under `cloud.dashaun:dashaun-cloud-core:<version>` in `maven-releases`.
 
-Verify a JAR before you run `cf push`. The script accepts a downloaded JAR or a tag, and checks both attestations against this repository's release workflow on a GitHub-hosted runner:
+Verify a JAR from Nexus before you run `cf push`. The script accepts a local JAR path or a tag (which downloads the JAR from tetsube Nexus over the tailnet), and checks both attestations against this repository's release workflow on a GitHub-hosted runner:
 
 ```sh
 scripts/verify-provenance.sh v1.2.3
 scripts/verify-provenance.sh ~/Downloads/dashaun-cloud-core-1.2.3.jar
 ```
 
-It runs `gh` with your login, so `gh auth login` first. To verify by hand:
+It runs `gh` with your login, so `gh auth login` first. Set `NEXUS_URL` or `NEXUS_RELEASE_REPO` if your Nexus host or repository differs from `http://tetsube:8081` and `maven-releases`. To verify a downloaded JAR by hand:
 
 ```sh
-gh release download v1.2.3 --repo dashaun-cloud/dashaun-cloud-core --pattern 'dashaun-cloud-core-1.2.3.jar'
+curl -fsSLO http://tetsube:8081/repository/maven-releases/cloud/dashaun/dashaun-cloud-core/1.2.3/dashaun-cloud-core-1.2.3.jar
 gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud
 gh attestation verify dashaun-cloud-core-1.2.3.jar --owner dashaun-cloud --predicate-type https://cyclonedx.org/bom
 ```
 
-The workflow's `verify` job runs the same script against the published release, so a release whose attestations do not verify shows a failed run.
+The workflow's `verify` job joins the tailnet, confirms the public GitHub Release contains the SBOM and provenance bundle without any `.jar` asset, and runs the same verification script against the JAR fetched from tetsube Nexus.
 
 The release job needs three permissions, set in the workflow rather than in repository settings:
 

@@ -1,2 +1,3 @@
 /target/
 .env
+.git-versioned-pom.xml

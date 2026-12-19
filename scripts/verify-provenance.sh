@@ -6,7 +6,12 @@
 #
 # Usage:
 #   scripts/verify-provenance.sh <path/to/dashaun-cloud-core-X.Y.Z.jar>
-#   scripts/verify-provenance.sh <tag>      # downloads the JAR from that release, e.g. v1.2.3
+#   scripts/verify-provenance.sh <tag>      # downloads the JAR from tetsube Nexus, e.g. v1.2.3
+#
+# Environment overrides:
+#   NEXUS_URL          Base URL of tetsube Nexus (default: http://tetsube:8081)
+#   NEXUS_RELEASE_REPO Hosted Maven release repository (default: maven-releases)
+#   OWNER / REPO       GitHub owner/repository (default: dashaun-cloud/dashaun-cloud-core)
 #
 # Needs the gh CLI, authenticated (gh auth login, or GH_TOKEN in CI).
 # Exits non-zero if either attestation is missing or does not verify.
@@ -16,6 +21,10 @@ OWNER="${OWNER:-dashaun-cloud}"
 REPO="${REPO:-${OWNER}/dashaun-cloud-core}"
 SIGNER_WORKFLOW="${REPO}/.github/workflows/release.yml"
 CYCLONEDX_PREDICATE="https://cyclonedx.org/bom"
+NEXUS_URL="${NEXUS_URL:-http://tetsube:8081}"
+NEXUS_RELEASE_REPO="${NEXUS_RELEASE_REPO:-maven-releases}"
+GROUP_PATH="cloud/dashaun"
+ARTIFACT_ID="dashaun-cloud-core"
 
 if [ "$#" -ne 1 ]; then
     echo "usage: $0 <jar-path | tag>" >&2
@@ -30,10 +39,11 @@ else
     version="${tag#v}"
     download_dir="$(mktemp -d)"
     trap 'rm -rf "${download_dir}"' EXIT
-    echo "Downloading dashaun-cloud-core-${version}.jar from release ${tag} of ${REPO}"
-    gh release download "${tag}" --repo "${REPO}" \
-        --pattern "dashaun-cloud-core-${version}.jar" --dir "${download_dir}"
-    jar="${download_dir}/dashaun-cloud-core-${version}.jar"
+    jar_name="${ARTIFACT_ID}-${version}.jar"
+    jar_url="${NEXUS_URL%/}/repository/${NEXUS_RELEASE_REPO}/${GROUP_PATH}/${ARTIFACT_ID}/${version}/${jar_name}"
+    echo "Downloading ${jar_name} from ${jar_url}"
+    curl -fsSL -o "${download_dir}/${jar_name}" "${jar_url}"
+    jar="${download_dir}/${jar_name}"
 fi
 
 common=(--owner "${OWNER}" --signer-workflow "${SIGNER_WORKFLOW}" --deny-self-hosted-runners)

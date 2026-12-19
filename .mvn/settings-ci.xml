@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <!-- CI-only Maven settings used by .github/workflows/release.yml on a
+       tailnet-joined runner. Routes dependency and plugin downloads through the
+       tetsube Nexus mirror (100.126.251.110:8081) and supplies deployment
+       credentials for the hosted maven-releases repository via environment
+       variables (NEXUS_DEPLOY_USERNAME / NEXUS_DEPLOY_PASSWORD). -->
+  <servers>
+    <server>
+      <id>nexus-releases</id>
+      <username>${env.NEXUS_DEPLOY_USERNAME}</username>
+      <password>${env.NEXUS_DEPLOY_PASSWORD}</password>
+    </server>
+  </servers>
+
+  <mirrors>
+    <mirror>
+      <id>nexus</id>
+      <url>http://100.126.251.110:8081/repository/maven-public/</url>
+      <mirrorOf>*,!sonatype-snapshots,!nexus-releases</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

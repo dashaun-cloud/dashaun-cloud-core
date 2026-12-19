@@ -1,11 +1,16 @@
 name: release
 
 # Push a tag like v1.2.3. The maven-git-versioning-extension turns the tag into
-# project version 1.2.3, so the JAR, the embedded SBOM and the GitHub Release
-# all carry the same version as the tag.
+# project version 1.2.3, so the JAR, the embedded SBOM, Nexus coordinates, and
+# the GitHub Release all carry the same version as the tag.
 #
-# workflow_dispatch rebuilds an existing tag, for example after a failed run.
-# Its assets replace the ones already on that tag's release.
+# Public GitHub Release assets include only the CycloneDX SBOM, any VEX files,
+# the Sigstore build provenance bundle, and SHA256SUMS. The executable JAR is
+# never published to GitHub Releases; it is published privately to Nexus on
+# tetsube over Tailscale.
+#
+# workflow_dispatch rebuilds an existing tag, for example after a failed run
+# before the JAR was uploaded to Nexus (maven-releases uses ALLOW_ONCE).
 on:
   push:
     tags:
@@ -28,7 +33,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      contents: write      # create the release and upload its assets
+      contents: write      # create the release and upload SBOM, VEX, and provenance assets
       id-token: write      # OIDC token for Sigstore signing of attestations
       attestations: write  # store the attestations on this repository
     env:
@@ -36,6 +41,8 @@ jobs:
       # Tells the versioning extension which tag is being built, even if
       # several tags point at the same commit.
       VERSIONING_GIT_TAG: ${{ inputs.tag || github.ref_name }}
+      NEXUS_URL: ${{ vars.NEXUS_URL || 'http://100.126.251.110:8081' }}
+      NEXUS_RELEASE_REPO: ${{ vars.NEXUS_RELEASE_REPO || 'maven-releases' }}
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
@@ -54,6 +61,31 @@ jobs:
           java-version: "25"
           cache: maven
 
+      - name: Join the tailnet
+        # Connects this ephemeral runner to the tailnet so Maven can resolve
+        # from the tetsube Nexus mirror and publish the release JAR privately
+        # to maven-releases on tetsube:8081. Requires TS_OAUTH_CLIENT_ID and
+        # TS_OAUTH_SECRET (Tailscale OAuth client with auth_keys scope + tag:ci)
+        # and an ACL allowing tag:ci to reach tetsube:8081.
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: tetsube
+
+      - name: Check tetsube Nexus is reachable
+        run: |
+          for repo in maven-public "${NEXUS_RELEASE_REPO}"; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+              "${NEXUS_URL%/}/repository/${repo}/")"
+            echo "tetsube Nexus ${repo} http status: ${code}"
+            if [ "${code}" != "200" ]; then
+              echo "::error::tetsube Nexus ${repo} returned ${code}; check Tailscale ACL (tag:ci -> tetsube:8081) and that sso-edge/Nexus are up"
+              exit 1
+            fi
+          done
+
       - name: Check that the Maven version matches the tag
         id: version
         run: |
@@ -62,7 +94,7 @@ jobs:
             *) echo "::error::Tag ${TAG} does not start with v"; exit 1 ;;
           esac
           expected="${TAG#v}"
-          actual="$(./mvnw -q -B help:evaluate -Dexpression=project.version -DforceStdout)"
+          actual="$(./mvnw -q -B -s .mvn/settings-ci.xml help:evaluate -Dexpression=project.version -DforceStdout)"
           echo "tag=${TAG} expected=${expected} maven=${actual}"
           if [ "${actual}" != "${expected}" ]; then
             echo "::error::Maven version ${actual} does not match tag ${TAG}"
@@ -73,9 +105,9 @@ jobs:
 
       # verify includes package, plus the unit, modularity and Testcontainers tests.
       - name: Build, test and generate SBOM
-        run: ./mvnw -B clean verify
+        run: ./mvnw -B -s .mvn/settings-ci.xml clean verify
 
-      - name: Collect release assets
+      - name: Collect release artifacts
         id: assets
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -104,8 +136,10 @@ jobs:
           fi
           echo "jar=${jars[0]} sbom=${src_sbom}"
 
-          mkdir -p dist
-          jar="dist/dashaun-cloud-core-${VERSION}.jar"
+          # Keep the JAR in staging/ (for attestation and private Nexus upload),
+          # never in dist/ (which is uploaded publicly to GitHub Releases).
+          mkdir -p staging dist
+          jar="staging/dashaun-cloud-core-${VERSION}.jar"
           sbom="dist/dashaun-cloud-core-${VERSION}.cdx.json"
           cp "${jars[0]}" "${jar}"
           cp "${src_sbom}" "${sbom}"
@@ -125,8 +159,9 @@ jobs:
             cp "${vex}" "dist/$(basename "${vex}")"
           done
 
-          (cd dist && sha256sum -- * > SHA256SUMS)
+          jar_sha256="$(sha256sum "${jar}" | awk '{print $1}')"
           echo "jar=${jar}" >> "$GITHUB_OUTPUT"
+          echo "jar_sha256=${jar_sha256}" >> "$GITHUB_OUTPUT"
           echo "sbom=${sbom}" >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
@@ -144,26 +179,73 @@ jobs:
           subject-path: ${{ steps.assets.outputs.jar }}
           sbom-path: ${{ steps.assets.outputs.sbom }}
 
+      - name: Stage provenance bundle and checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          if [ -z "${PROVENANCE_BUNDLE}" ] || [ ! -f "${PROVENANCE_BUNDLE}" ]; then
+            echo "::error::Build provenance bundle not found at '${PROVENANCE_BUNDLE}'"
+            exit 1
+          fi
+          cp "${PROVENANCE_BUNDLE}" "dist/dashaun-cloud-core-${VERSION}.provenance.intoto.jsonl"
+
+          # Guardrail: never allow a JAR into the public GitHub Release directory.
+          if find dist -type f -name '*.jar' | grep -q .; then
+            echo "::error::Refusing to publish .jar file in public GitHub Release dist/"
+            exit 1
+          fi
+
+          (cd dist && sha256sum -- * > SHA256SUMS)
+
+      - name: Publish JAR to tetsube Nexus
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          JAR: ${{ steps.assets.outputs.jar }}
+          NEXUS_DEPLOY_USERNAME: ${{ secrets.NEXUS_DEPLOY_USERNAME }}
+          NEXUS_DEPLOY_PASSWORD: ${{ secrets.NEXUS_DEPLOY_PASSWORD }}
+        run: |
+          if [ -z "${NEXUS_DEPLOY_USERNAME}" ] || [ -z "${NEXUS_DEPLOY_PASSWORD}" ]; then
+            echo "::error::NEXUS_DEPLOY_USERNAME and NEXUS_DEPLOY_PASSWORD secrets must be set"
+            exit 1
+          fi
+          if [ ! -f ".git-versioned-pom.xml" ]; then
+            echo "::error::Expected .git-versioned-pom.xml generated by maven-git-versioning-extension"
+            exit 1
+          fi
+
+          # Deploy the exact attested JAR file without re-packaging so its
+          # SHA-256 digest matches the Sigstore attestations byte for byte.
+          ./mvnw -B -s .mvn/settings-ci.xml deploy:deploy-file \
+            -Dfile="${JAR}" \
+            -DpomFile=.git-versioned-pom.xml \
+            -Dpackaging=jar \
+            -DrepositoryId=nexus-releases \
+            -Durl="${NEXUS_URL%/}/repository/${NEXUS_RELEASE_REPO}/"
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
-          JAR: ${{ steps.assets.outputs.jar }}
+          JAR_SHA256: ${{ steps.assets.outputs.jar_sha256 }}
           PROVENANCE_URL: ${{ steps.provenance.outputs.attestation-url }}
           SBOM_ATTESTATION_URL: ${{ steps.sbom-attestation.outputs.attestation-url }}
         run: |
-          jar_name="$(basename "${JAR}")"
+          jar_name="dashaun-cloud-core-${VERSION}.jar"
           {
             echo "## Supply chain"
             echo
             echo "- Build provenance attestation: ${PROVENANCE_URL}"
+            echo "- Build provenance bundle: \`dashaun-cloud-core-${VERSION}.provenance.intoto.jsonl\`"
             echo "- SBOM attestation: ${SBOM_ATTESTATION_URL}"
             echo "- CycloneDX SBOM: \`dashaun-cloud-core-${VERSION}.cdx.json\` (also embedded in the JAR at \`META-INF/sbom/application.cdx.json\`)"
+            echo "- Executable JAR: published privately to Nexus (\`cloud.dashaun:dashaun-cloud-core:${VERSION}\` in \`${NEXUS_RELEASE_REPO}\`, \`sha256:${JAR_SHA256}\`); not attached to this public release"
             echo
-            echo "Verify the JAR before deploying it:"
+            echo "Verify the JAR fetched from Nexus before deploying it:"
             echo
             echo '```sh'
-            echo "gh release download ${TAG} --repo ${GITHUB_REPOSITORY} --pattern ${jar_name}"
+            echo "scripts/verify-provenance.sh ${TAG}"
+            echo "# or verify a downloaded JAR directly:"
             echo "gh attestation verify ${jar_name} --owner ${GITHUB_REPOSITORY_OWNER}"
             echo '```'
           } > release-notes.md
@@ -200,22 +282,49 @@ jobs:
             --form-string "autoCreate=true" \
             -F "bom=@${SBOM}"
 
-  # Checks the published JAR the way a consumer would: download it from the
-  # release and verify both attestations against the release workflow.
+  # Checks the published JAR the way a consumer on the tailnet would: fetch it
+  # from tetsube Nexus and verify both attestations against the release workflow,
+  # while confirming the public GitHub Release contains no JAR.
   verify:
     needs: release
     runs-on: ubuntu-latest
     permissions:
       contents: read
       attestations: read
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      VERSION: ${{ needs.release.outputs.version }}
+      NEXUS_URL: ${{ vars.NEXUS_URL || 'http://100.126.251.110:8081' }}
+      NEXUS_RELEASE_REPO: ${{ vars.NEXUS_RELEASE_REPO || 'maven-releases' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.release.outputs.tag }}
+          ref: refs/tags/${{ env.TAG }}
           sparse-checkout: scripts
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: tetsube
+
+      - name: Verify public GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          echo "${assets}"
+          if echo "${assets}" | grep -q '\.jar$'; then
+            echo "::error::Public GitHub Release ${TAG} must not include a .jar asset"
+            exit 1
+          fi
+          echo "${assets}" | grep -Fxq "dashaun-cloud-core-${VERSION}.cdx.json"
+          echo "${assets}" | grep -Fxq "dashaun-cloud-core-${VERSION}.provenance.intoto.jsonl"
 
       - name: Verify provenance and SBOM attestations
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/verify-provenance.sh "${{ needs.release.outputs.tag }}"
+        run: scripts/verify-provenance.sh "${TAG}"
