@@ -164,7 +164,7 @@ git push origin v1.2.3
 
 The release workflow delegates to the central isolated SLSA Build Level 3 reusable workflow (`dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml@v1`). Build, attestation, publishing, and verification run on separate ephemeral GitHub-hosted runners with pinned action SHAs and no shared Maven cache:
 
-1. **Build (`contents: read` only):** Joins the tailnet with `tailscale/github-action` (`tag:ci`), verifies the Maven version matches the tag, runs `./mvnw clean verify` against the tetsube Nexus mirror (`100.126.251.110:8081`), checks that the CycloneDX SBOM reports the exact version and matches `META-INF/sbom/application.cdx.json` inside the JAR, and uploads the staged bundle.
+1. **Build (`contents: read` only):** Joins the tailnet with `tailscale/github-action` (`tag:ci`), verifies the Maven version matches the tag, runs `./mvnw clean verify` against the private Nexus mirror (URL from the `NEXUS_URL` org secret), checks that the CycloneDX SBOM reports the exact version and matches `META-INF/sbom/application.cdx.json` inside the JAR, and uploads the staged bundle.
 2. **Attest (`id-token: write`, `attestations: write`, no repo code executed):** Verifies the JAR SHA-256 digest and signs both the SLSA build provenance attestation and CycloneDX SBOM attestation with Sigstore.
 3. **Publish (`contents: write`, no repo code executed):** Deploys the attested JAR privately to `maven-releases` on tetsube Nexus (`cloud.dashaun:dashaun-cloud-core:<version>`), publishes only the CycloneDX SBOM (`dashaun-cloud-core-<version>.cdx.json`), any `vex/*.vex.json` files, the Sigstore provenance bundle (`.provenance.intoto.jsonl`), and `SHA256SUMS` to the public GitHub Release, and submits the SBOM to OWASP Dependency-Track as `dashaun-cloud-core`. The executable JAR is never attached to the public GitHub Release.
 4. **Verify (`contents: read`, `attestations: read`):** Confirms the public GitHub Release contains no `.jar` asset, fetches the JAR from tetsube Nexus, and verifies both attestations against the central reusable signer workflow on GitHub-hosted runners.
@@ -207,7 +207,7 @@ Organization or repository secrets used by the release workflow:
 | `TS_OAUTH_SECRET` | Tailscale OAuth client secret (Tailscale ACL must allow `tag:ci` to reach `tetsube:8081`). |
 | `NEXUS_DEPLOY_USERNAME` | Least-privilege Nexus user (`ci-deploy`) allowed to publish to `maven-releases`. |
 | `NEXUS_DEPLOY_PASSWORD` | Password for the Nexus deploy user. |
-| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key with `BOM_UPLOAD` and `PROJECT_CREATION_UPLOAD` permissions. Set an Actions variable named `DTRACK_URL` to override the default endpoint `https://dependencytrack.dashaun.cloud`. |
+| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key with `BOM_UPLOAD` and `PROJECT_CREATION_UPLOAD` permissions. Set an Actions variable named `DTRACK_URL` to override the default endpoint `https://dependencycheck.dashaun.cloud`. |
 
 The workflow sets `permissions: {}` at the top level and grants these permissions only to the reusable release call:
 
