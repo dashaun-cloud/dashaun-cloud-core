@@ -207,7 +207,7 @@ Organization or repository secrets used by the release workflow:
 | `TS_OAUTH_SECRET` | Tailscale OAuth client secret (Tailscale ACL must allow `tag:ci` to reach `tetsube:8081`). |
 | `NEXUS_DEPLOY_USERNAME` | Least-privilege Nexus user (`ci-deploy`) allowed to publish to `maven-releases`. |
 | `NEXUS_DEPLOY_PASSWORD` | Password for the Nexus deploy user. |
-| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key with `BOM_UPLOAD` and `PROJECT_CREATION_UPLOAD` permissions. Set an Actions variable named `DTRACK_URL` to override the default endpoint `https://dependencycheck.dashaun.cloud`. |
+| `DTRACK_API_KEY` | Optional OWASP Dependency-Track API key with `BOM_UPLOAD` and `PROJECT_CREATION_UPLOAD` permissions. Set an Actions variable named `DTRACK_URL` to override the default endpoint `https://dependencytrack.dashaun.cloud`. |
 
 The workflow sets `permissions: {}` at the top level and grants these permissions only to the reusable release call:
 
