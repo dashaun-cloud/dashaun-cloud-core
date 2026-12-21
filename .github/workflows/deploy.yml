@@ -1,0 +1,33 @@
+name: deploy
+
+# Agent-driven deploy to tetsube dashaun-cloud/prod through the central
+# verified deploy workflow. Runs after every successful release, or on demand:
+#   gh workflow run deploy -f tag=v1.2.3
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy, for example v1.2.3"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
+    uses: dashaun-cloud/.github/.github/workflows/cf-deploy-verified.yml@v1.3
+    permissions:
+      contents: read
+      attestations: read
+    with:
+      tag: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+      environment: production
+      foundation: tetsube
+      cf-org: dashaun-cloud
+      cf-space: prod
+      dtrack-url: ${{ vars.DTRACK_URL || 'https://dependencytrack.dashaun.cloud' }}
+    secrets: inherit
