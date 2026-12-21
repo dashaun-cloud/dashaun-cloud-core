@@ -29,5 +29,6 @@ jobs:
       foundation: tetsube
       cf-org: dashaun-cloud
       cf-space: prod
+      health-path: /actuator/health/readiness
       dtrack-url: ${{ vars.DTRACK_URL || 'https://dependencytrack.dashaun.cloud' }}
     secrets: inherit
