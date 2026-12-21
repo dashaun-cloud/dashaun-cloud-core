@@ -19,6 +19,7 @@
     <properties>
         <jackson-bom.version>3.1.10</jackson-bom.version>
         <jakarta-xml-bind.version>4.0.6</jakarta-xml-bind.version>
+        <java-cfenv.version>4.0.3</java-cfenv.version>
         <java.version>25</java.version>
         <logback.version>1.6.10</logback.version>
         <spring-framework.version>7.1.1.1</spring-framework.version>
@@ -146,6 +147,12 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <!-- Maps Cloud Foundry service bindings (VCAP_SERVICES) to spring.datasource.* on CF; inactive elsewhere -->
+            <groupId>io.pivotal.cfenv</groupId>
+            <artifactId>java-cfenv-boot</artifactId>
+            <version>${java-cfenv.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
