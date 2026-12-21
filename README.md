@@ -99,17 +99,17 @@ java -jar target/dashaun-cloud-core.jar
 
 ## How do I deploy dashaun-cloud-core to Cloud Foundry?
 
-Build the executable JAR with Maven and deploy using the [Cloud Foundry manifest](manifest.yml) on a foundation with a Java buildpack that supports Java 25 (`BP_JAVA_VERSION: "25"`). Configure the datasource, ingestion key, and webhook secret environment variables before starting the app.
+Releases deploy to the `dashaun-cloud/prod` space on tetsube through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which runs after every successful release, or on demand with `gh workflow run deploy -f tag=vX.Y.Z`. It pushes the verified release JAR with the [Cloud Foundry manifest](manifest.yml) on a foundation with a Java buildpack that supports Java 25 (`BP_JAVA_VERSION: "25"`).
+
+The database comes from a Cloud Foundry service binding. The manifest binds the PostgreSQL service instance `dashaun-cloud-core-db`, and [java-cfenv](https://github.com/pivotal-cf/java-cfenv) maps its `VCAP_SERVICES` credentials to `spring.datasource.*` at startup. Binding values take precedence over `SPRING_DATASOURCE_*` environment variables. Outside Cloud Foundry, java-cfenv does nothing. Create the service once per space, and set the ingestion key and webhook secret on the app:
 
 ```sh
-cf push --no-start
-cf set-env dashaun-cloud-core SPRING_DATASOURCE_URL "$SPRING_DATASOURCE_URL"
-cf set-env dashaun-cloud-core SPRING_DATASOURCE_USERNAME "$SPRING_DATASOURCE_USERNAME"
-cf set-env dashaun-cloud-core SPRING_DATASOURCE_PASSWORD "$SPRING_DATASOURCE_PASSWORD"
+cf create-service postgresql dev dashaun-cloud-core-db
 cf set-env dashaun-cloud-core CHRONICLE_API_KEY "$CHRONICLE_API_KEY"
 cf set-env dashaun-cloud-core GITHUB_WEBHOOK_SECRET "$GITHUB_WEBHOOK_SECRET"
-cf start dashaun-cloud-core
 ```
+
+Any bound service that java-cfenv recognizes as PostgreSQL works, which means its label, tags, or URI scheme say `postgresql` or `postgres`.
 
 Set `SPRING_PROFILES_ACTIVE=otlp` and `OTEL_EXPORTER_OTLP_ENDPOINT` to your collector's HTTP base URL, for example `https://collector.example.com:4318`, to export metrics, traces, and logs to Grafana LGTM. The app also writes logs to stdout.
 
