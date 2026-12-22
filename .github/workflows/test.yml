@@ -1,0 +1,73 @@
+name: test
+
+# Runs the complete suite, including the PostgreSQL tests that need Docker.
+# Advisor Cloud requires this check before it merges or releases a commit
+# (tests-check in .advisor-cloud.properties).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    # Forks get no secrets, so they cannot reach the Maven mirror.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: liberica
+          java-version: "25"
+      # Some Spring versions are only on the tetsube Nexus mirror. Do not cache
+      # them: fork pull requests can read the caches of a public repository.
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: tetsube
+      - name: Download dependencies and compile
+        env:
+          NEXUS_URL: ${{ secrets.NEXUS_URL }}
+        run: |
+          cat > "${RUNNER_TEMP}/settings.xml" <<EOF
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>nexus</id>
+                <url>${NEXUS_URL%/}/repository/maven-public/</url>
+                <mirrorOf>*</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+          # Maven downloads the test runner only when a test runs. Use an empty
+          # one, so that no test of the repository runs on the tailnet.
+          cat > src/test/java/WarmUpTest.java <<EOF
+          class WarmUpTest {
+              @org.junit.jupiter.api.Test
+              void empty() {
+              }
+          }
+          EOF
+          ./mvnw -B -ntp -s "${RUNNER_TEMP}/settings.xml" verify -Dtest=WarmUpTest
+          rm src/test/java/WarmUpTest.java target/test-classes/WarmUpTest.class
+      - name: Leave the tailnet before running tests
+        run: sudo tailscale logout
+      - name: Test
+        run: ./mvnw -B -ntp -o -s "${RUNNER_TEMP}/settings.xml" verify

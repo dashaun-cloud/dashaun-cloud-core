@@ -83,6 +83,8 @@ Set `CHRONICLE_BASE_URL` to the app URL if you run on a different port or host.
 ./mvnw clean verify
 ```
 
+The [`test` workflow](.github/workflows/test.yml) runs the suite on pull requests and on `main`. Advisor Cloud requires its result, because the PostgreSQL tests need Docker, and gives its temporary test copy a PostgreSQL service of its own (`.advisor-cloud.properties`).
+
 The test suite verifies Spring Modulith module boundaries, all seven Jackson event payload schemas, GitHub webhook signature verification and event mapping, and Chronicle API queries against PostgreSQL with Testcontainers. It also generates Spring Modulith architecture diagrams and module documentation under `target/spring-modulith-docs`.
 
 ### How do I run the packaged JAR?
