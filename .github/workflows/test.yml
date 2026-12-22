@@ -1,0 +1,33 @@
+name: test
+
+# Runs the complete suite, including the PostgreSQL tests that need Docker.
+# Advisor Cloud requires this check before it merges or releases a commit
+# (tests-check in .advisor-cloud.properties).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: liberica
+          java-version: "25"
+      - run: ./mvnw -B -ntp verify
