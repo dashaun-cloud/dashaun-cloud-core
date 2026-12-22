@@ -56,9 +56,17 @@ jobs:
             </mirrors>
           </settings>
           EOF
-          # Runs no test, but makes Surefire download what it needs to run them.
-          ./mvnw -B -ntp -s "${RUNNER_TEMP}/settings.xml" verify \
-            -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false
+          # Maven downloads the test runner only when a test runs. Use an empty
+          # one, so that no test of the repository runs on the tailnet.
+          cat > src/test/java/WarmUpTest.java <<EOF
+          class WarmUpTest {
+              @org.junit.jupiter.api.Test
+              void empty() {
+              }
+          }
+          EOF
+          ./mvnw -B -ntp -s "${RUNNER_TEMP}/settings.xml" verify -Dtest=WarmUpTest
+          rm src/test/java/WarmUpTest.java target/test-classes/WarmUpTest.class
       - name: Leave the tailnet before running tests
         run: sudo tailscale logout
       - name: Test
