@@ -157,27 +157,22 @@ The project version comes from git through the [maven-git-versioning-extension](
 | `main` after `v1.2.3` | `1.2.4-SNAPSHOT` |
 | Branch `feature/x` after `v1.2.3` | `1.2.3-feature-x-SNAPSHOT` |
 
-Push a `vMAJOR.MINOR.PATCH` tag to trigger the [release workflow](.github/workflows/release.yml):
+Advisor Promote creates the next patch tag after verifying the default-branch commit. The tag runs the [release workflow](.github/workflows/release.yml). A successful release runs [deploy](.github/workflows/deploy.yml) through the verified Cloud Foundry workflow at `v1.3`. The current target is the `dashaun-cloud` organization and `prod` space.
 
-```sh
-git tag v1.2.3
-git push origin v1.2.3
-```
-
-The release workflow delegates to the central isolated SLSA Build Level 3 reusable workflow (`dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml@v1`). Build, attestation, publishing, and verification run on separate ephemeral GitHub-hosted runners with pinned action SHAs and no shared Maven cache:
+The release workflow delegates to the central isolated SLSA Build Level 3 reusable workflow (`dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml@v1.2`). Build, attestation, publishing, and verification run on separate ephemeral GitHub-hosted runners with pinned action SHAs and no shared Maven cache:
 
 1. **Build (`contents: read` only):** Joins the tailnet with `tailscale/github-action` (`tag:ci`), verifies the Maven version matches the tag, runs `./mvnw clean verify` against the private Nexus mirror (URL from the `NEXUS_URL` org secret), checks that the CycloneDX SBOM reports the exact version and matches `META-INF/sbom/application.cdx.json` inside the JAR, and uploads the staged bundle.
 2. **Attest (`id-token: write`, `attestations: write`, no repo code executed):** Verifies the JAR SHA-256 digest and signs both the SLSA build provenance attestation and CycloneDX SBOM attestation with Sigstore.
 3. **Publish (`contents: write`, no repo code executed):** Deploys the attested JAR privately to `maven-releases` on tetsube Nexus (`cloud.dashaun:dashaun-cloud-core:<version>`), publishes only the CycloneDX SBOM (`dashaun-cloud-core-<version>.cdx.json`), any `vex/*.vex.json` files, the Sigstore provenance bundle (`.provenance.intoto.jsonl`), and `SHA256SUMS` to the public GitHub Release, and submits the SBOM to OWASP Dependency-Track as `dashaun-cloud-core`. The executable JAR is never attached to the public GitHub Release.
 4. **Verify (`contents: read`, `attestations: read`):** Confirms the public GitHub Release contains no `.jar` asset, fetches the JAR from tetsube Nexus, and verifies both attestations against the central reusable signer workflow on GitHub-hosted runners.
 
-To rebuild an existing tag before it has been deployed to `maven-releases` (which uses `ALLOW_ONCE`), trigger the workflow from the **Actions** tab with **Run workflow** and provide the tag.
+To rebuild an existing tag before it has been deployed to `maven-releases` (which uses `ALLOW_ONCE`), trigger the workflow from the **Actions** tab with **Run workflow**. Select the release tag as the workflow ref and provide the same tag as the input. To redeploy an existing artifact, run `gh workflow run deploy -f tag=vX.Y.Z`.
 
 The git versioning extension rewrites POM versions during every Maven run, which causes Spring Application Advisor's `upgrade-plan apply` to discard its edits. Set `VERSIONING_DISABLE=true` to disable the extension for a single Maven invocation when testing with Application Advisor.
 
 ### How do I verify a release?
 
-Verify a released JAR from tetsube Nexus before running `cf push` with `scripts/verify-provenance.sh`. The script accepts a tag (which downloads the JAR from Nexus over the tailnet) or a local JAR path, and verifies both SLSA build provenance and the CycloneDX SBOM attestation against `dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml` on GitHub-hosted runners:
+For an independent check, verify a released JAR with `scripts/verify-provenance.sh`. Production deployment runs through the verified workflow. The script accepts a tag (which downloads the JAR from Nexus over the tailnet) or a local JAR path, and verifies both SLSA build provenance and the CycloneDX SBOM attestation against `dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml` on GitHub-hosted runners:
 
 ```sh
 scripts/verify-provenance.sh v0.1.1
