@@ -27,8 +27,9 @@ public sealed interface EventDetails {
             @PositiveOrZero @Nullable Long durationSeconds, @PositiveOrZero @Nullable Long requestsDropped,
             @PositiveOrZero @Nullable Double p99LatencyMs) implements EventDetails {}
 
-    record LaunchDetails(@Nullable String event, @Nullable String foundation, @Nullable String initialBootVersion,
-            @Nullable String initialJvmVersion, @Nullable String liveUrl) implements EventDetails {}
+    record LaunchDetails(@Nullable String event, @Nullable String version, @Nullable String foundation,
+            @Nullable String initialBootVersion, @Nullable String initialJvmVersion, @Nullable String liveUrl)
+            implements EventDetails {}
 
     record ReleaseDetails(@NotBlank String version, @Nullable String tag, @Nullable Boolean prerelease,
             @Nullable String releaseUrl, @Nullable String sbomUrl) implements EventDetails {}

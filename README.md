@@ -16,18 +16,19 @@ The service is built on Spring Boot 4.2.0, Spring Modulith 2.2.0, Java 25, Sprin
 
 ## How is the Software Factory backend organized?
 
-One deployable Spring Boot application contains six Spring Modulith modules with strict compile-time and test-verified boundaries.
+One deployable Spring Boot application contains seven Spring Modulith modules with strict compile-time and test-verified boundaries.
 
 | Module | Role |
 | --- | --- |
-| Chronicle | Accepts events through the REST API and serves timelines and security metrics from PostgreSQL. |
+| Chronicle | Accepts events through the REST API and serves timelines, security metrics, and the production-state view from PostgreSQL. |
 | Security | Logs Chronicle ingestion events asynchronously after commit. SBOM synchronization with Dependency-Track and CVE computation are planned. |
 | Agents | Defines the boundary for future Spring AI orchestration for Scout, Maintenance, Verifier, and Feature Builder. |
 | Chaos | Defines the boundary for future experiments and traffic triggers across Cloud Foundry foundations. |
 | Identity | Defines the boundary for future GitHub OAuth2 sign-in. |
 | GitHub | Verifies signed GitHub webhook deliveries and records releases, Dependabot alerts, and merged Dependabot upgrades in the Chronicle. |
+| Dependency Track | Keeps OWASP Dependency-Track project versions aligned with what the Chronicle says is running in production by inactivating stale release versions. |
 
-Flyway manages the PostgreSQL schema starting with the [Chronicle event table](src/main/resources/db/migration/V1__create_chronicle_events.sql) and the [release category migration](src/main/resources/db/migration/V2__add_release_category.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
+Flyway manages the PostgreSQL schema starting with the [Chronicle event table](src/main/resources/db/migration/V1__create_chronicle_events.sql), the [release category migration](src/main/resources/db/migration/V2__add_release_category.sql), and the [Dependency-Track reconciliation audit table](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
 
 ## What does the Chronicle REST API expose?
 
@@ -240,6 +241,25 @@ The executable JAR embeds the CycloneDX software bill of materials at `META-INF/
 ### How are dashaun-cloud-core releases verified?
 
 Every release JAR is built on an isolated GitHub-hosted runner by `dashaun-cloud/.github/.github/workflows/slsa-maven-release.yml`, signed with Sigstore for SLSA Build Level 3 provenance and CycloneDX SBOM attestation, and published privately to tetsube Nexus. Run `scripts/verify-provenance.sh <tag>` before deploying to verify both attestations against the central signer workflow.
+
+### How does the Dependency-Track reconciler work?
+
+Every release uploads its SBOM to OWASP Dependency-Track as a new project version, and Dependency-Track keeps those version rows forever, so the vulnerability views accumulate findings from versions that are no longer running. The Dependency Track module retires the versions the Chronicle proves are gone from production.
+
+A version is stale only when the Chronicle shows deployment evidence for the repository and, for every foundation, the version is neither the deployed one nor released after that foundation's latest deployment. Rollbacks, in-flight releases, and repositories without any `DEPLOYED` LAUNCH event are never touched, and a version with no RELEASE event is never touched either.
+
+The reconciler reacts to `DEPLOYED` LAUNCH events, sweeps hourly and once at startup, and processes one repository at a time. Stale versions are recorded in the `dtrack_reconcile_audit` table with the production version, foundation, and the reason, then inactivated in Dependency-Track (`active=false`) so their findings leave the default views while history stays intact. Set `dtrack.reconcile.action` to `DELETE` to remove the project rows instead.
+
+| Environment variable | Property | Default | Meaning |
+| --- | --- | --- | --- |
+| `DTRACK_URL` | `dtrack.url` | `https://dependencytrack.dashaun.cloud` | Dependency-Track base URL |
+| `DTRACK_RECONCILE_API_KEY` | `dtrack.api-key` | unset | API key of the reconciler team; leave unset to disable client calls |
+| `DTRACK_RECONCILE_ENABLED` | `dtrack.reconcile.enabled` | `false` | Master switch for the reconciler |
+| `DTRACK_RECONCILE_DRY_RUN` | `dtrack.reconcile.dry-run` | `true` | Record decisions and audit rows without touching Dependency-Track |
+| `DTRACK_RECONCILE_ACTION` | `dtrack.reconcile.action` | `INACTIVATE` | `INACTIVATE` or `DELETE` for stale versions |
+| `DTRACK_RECONCILE_INTERVAL` | `dtrack.reconcile.interval` | `1h` | Time between sweeps |
+
+Enable it on Cloud Foundry with `cf set-env dashaun-cloud-core DTRACK_RECONCILE_API_KEY <key>` and `cf set-env dashaun-cloud-core DTRACK_RECONCILE_ENABLED true`, then restart. `set-env` values survive pushes, and toggles apply on restart without a redeploy. Keep `DTRACK_RECONCILE_DRY_RUN` at its default for the first run and review the audit table before turning it off. The reconciler API key belongs to a dedicated Dependency-Track team with only `VIEW_PORTFOLIO`, `PORTFOLIO_ACCESS_CONTROL_BYPASS`, and `PORTFOLIO_MANAGEMENT_UPDATE` permissions, and the same key is stored as the `DTRACK_RECONCILE_API_KEY` repository secret for local runs.
 
 ## License
 

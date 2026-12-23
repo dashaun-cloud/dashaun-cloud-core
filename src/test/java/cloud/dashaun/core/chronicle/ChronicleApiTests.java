@@ -178,7 +178,7 @@ class ChronicleApiTests {
 
     private static ChronicleEvent launch(int number, Instant when, String domain, Visibility visibility) {
         return new ChronicleEvent(id(number), when, domain, domain + "/site", Category.LAUNCH, "Launch", visibility,
-                "manual", new EventDetails.LaunchDetails("launch", "lab", "4.2.0", "25", null));
+                "manual", new EventDetails.LaunchDetails("launch", "0.1.5", "lab", "4.2.0", "25", null));
     }
 
     private static String id(int number) {

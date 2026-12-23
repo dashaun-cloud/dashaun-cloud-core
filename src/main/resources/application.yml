@@ -20,6 +20,15 @@ chronicle:
     #   "[dashaun-group/site]": dashaun.group
     #   "[dashaun-cc]": dashaun.cc
 
+dtrack:
+  url: ${DTRACK_URL:https://dependencytrack.dashaun.cloud}
+  api-key: ${DTRACK_RECONCILE_API_KEY:}
+  reconcile:
+    enabled: ${DTRACK_RECONCILE_ENABLED:false}
+    dry-run: ${DTRACK_RECONCILE_DRY_RUN:true}
+    action: ${DTRACK_RECONCILE_ACTION:INACTIVATE}
+    interval: ${DTRACK_RECONCILE_INTERVAL:1h}
+
 management:
   endpoints:
     web:

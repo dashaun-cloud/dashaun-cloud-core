@@ -87,10 +87,10 @@ class ChronicleEventJsonTests {
                          "p99LatencyMs":45.5}
                         """),
                 Arguments.of(Category.LAUNCH,
-                        new EventDetails.LaunchDetails("launch", "lab", "4.2.0", "25", "https://dashaun.group"),
+                        new EventDetails.LaunchDetails("launch", "0.1.5", "lab", "4.2.0", "25", "https://dashaun.group"),
                         """
-                        {"event":"launch","foundation":"lab","initialBootVersion":"4.2.0","initialJvmVersion":"25",
-                         "liveUrl":"https://dashaun.group"}
+                        {"event":"launch","version":"0.1.5","foundation":"lab","initialBootVersion":"4.2.0",
+                         "initialJvmVersion":"25","liveUrl":"https://dashaun.group"}
                         """),
                 Arguments.of(Category.RELEASE,
                         new EventDetails.ReleaseDetails("1.2.0", "v1.2.0", false, "https://example.com/r",
