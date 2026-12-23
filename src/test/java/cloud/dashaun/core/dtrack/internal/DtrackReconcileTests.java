@@ -95,11 +95,12 @@ class DtrackReconcileTests {
     void productionAndInFlightVersionsAreNeverTouched() {
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.5", BASE.plusSeconds(60));
-        // 0.1.0 deployed AFTER 0.1.5 was released: 0.1.0 is production, 0.1.5 is in flight (deploy pending)
-        seedDeployed("0.1.0", BASE.plusSeconds(120), "tetsube");
-        seedDeployed("0.1.5", BASE.plusSeconds(180), "tetsube");
+        seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        // A newer release landed after the latest deploy: in flight, its deploy is still pending
+        seedRelease("0.1.6", BASE.plusSeconds(150));
         fake().versions.put("dashaun-cloud-core",
-                List.of(version("uuid-0", "0.1.0", true), version("uuid-5", "0.1.5", true)));
+                List.of(version("uuid-0", "0.1.0", true), version("uuid-5", "0.1.5", true),
+                        version("uuid-6", "0.1.6", true)));
 
         reconciler.reconcile(REPO, "test");
 
@@ -164,6 +165,7 @@ class DtrackReconcileTests {
     void releaseEventDoesNotTriggerReconciliation() {
         fake().versions.put("dashaun-cloud-core", List.of(version("uuid-0", "0.1.0", true)));
         seedRelease("0.1.0", BASE);
+        seedRelease("0.1.6", BASE.plusSeconds(30));
         seedDeployed("0.1.0", BASE.plusSeconds(120), "tetsube");
 
         ingestion.ingest(new ChronicleEvent(UUID.randomUUID().toString(), Instant.now(), "dashaun.cloud", REPO,
