@@ -55,8 +55,10 @@ class RestDtrackClient implements DtrackClient {
 
     @Override
     public void setInactive(ProjectVersion version) {
+        // The project update endpoint replaces the fields it receives, so always
+        // send the full flag state: leaving isLatest out would reset it.
         String payload = json.writeValueAsString(Map.of("uuid", version.uuid(), "name", version.name(),
-                "version", version.version(), "active", false));
+                "version", version.version(), "active", false, "isLatest", version.latest()));
         rest.post().uri("/project").contentType(MediaType.APPLICATION_JSON).body(payload)
                 .retrieve().toBodilessEntity();
         log.info("Inactivated in Dependency-Track: {} {}", version.name(), version.version());
@@ -65,7 +67,7 @@ class RestDtrackClient implements DtrackClient {
     @Override
     public void setLatest(ProjectVersion version) {
         String payload = json.writeValueAsString(Map.of("uuid", version.uuid(), "name", version.name(),
-                "version", version.version(), "isLatest", true));
+                "version", version.version(), "active", true, "isLatest", true));
         rest.post().uri("/project").contentType(MediaType.APPLICATION_JSON).body(payload)
                 .retrieve().toBodilessEntity();
         log.info("Marked as latest in Dependency-Track: {} {}", version.name(), version.version());
@@ -74,7 +76,7 @@ class RestDtrackClient implements DtrackClient {
     @Override
     public void clearLatest(ProjectVersion version) {
         String payload = json.writeValueAsString(Map.of("uuid", version.uuid(), "name", version.name(),
-                "version", version.version(), "isLatest", false));
+                "version", version.version(), "active", version.active(), "isLatest", false));
         rest.post().uri("/project").contentType(MediaType.APPLICATION_JSON).body(payload)
                 .retrieve().toBodilessEntity();
         log.info("Cleared latest flag in Dependency-Track: {} {}", version.name(), version.version());
