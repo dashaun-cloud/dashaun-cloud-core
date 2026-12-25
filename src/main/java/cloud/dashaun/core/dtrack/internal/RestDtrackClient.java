@@ -1,5 +1,6 @@
 package cloud.dashaun.core.dtrack.internal;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,8 +27,12 @@ class RestDtrackClient implements DtrackClient {
 
     RestDtrackClient(String baseUrl, String apiKey, JsonMapper json) {
         String base = baseUrl.endsWith("/api/v1") ? baseUrl : baseUrl.replaceAll("/$", "") + "/api/v1";
+        // Bound every call so a hung Dependency-Track connection can never stall the sweep threads
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory();
+        requestFactory.setReadTimeout(Duration.ofSeconds(30));
         this.rest = RestClient.builder()
                 .baseUrl(base)
+                .requestFactory(requestFactory)
                 .defaultHeader("X-Api-Key", apiKey)
                 .build();
         this.json = json;
