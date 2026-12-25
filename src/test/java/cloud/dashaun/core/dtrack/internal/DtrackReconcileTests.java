@@ -64,13 +64,17 @@ class DtrackReconcileTests {
         // dry-run: the decision is recorded, but Dependency-Track is never called
         assertThat(fake().inactivated).isEmpty();
         assertThat(fake().deleted).isEmpty();
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
         var rows = jdbc.sql("""
                 SELECT project_version, action, dry_run, production_version, foundation
                 FROM dtrack_reconcile_audit
                 """).query((row, index) -> row.getString("project_version") + "|" + row.getString("action") + "|"
                         + row.getBoolean("dry_run") + "|" + row.getString("production_version") + "|"
                         + row.getString("foundation")).list();
-        assertThat(rows).containsExactly("0.1.0|INACTIVATE|true|0.1.5|tetsube");
+        assertThat(rows).containsExactlyInAnyOrder(
+                "0.1.0|INACTIVATE|true|0.1.5|tetsube",
+                "0.1.5|LATEST|true|null|null");
     }
 
     @Test
@@ -127,12 +131,15 @@ class DtrackReconcileTests {
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.5", BASE.plusSeconds(60));
         seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        // both flags already match the Chronicle: 0.1.5 is latest, 0.1.0 is not
         fake().versions.put("dashaun-cloud-core",
-                List.of(version("uuid-0", "0.1.0", false), version("uuid-5", "0.1.5", true)));
+                List.of(version("uuid-0", "0.1.0", false, false), version("uuid-5", "0.1.5", true, true)));
 
         reconciler.reconcile(REPO, "test");
 
         assertThat(fake().inactivated).isEmpty();
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM dtrack_reconcile_audit").query(Long.class).single()).isZero();
     }
 
@@ -142,8 +149,50 @@ class DtrackReconcileTests {
     }
 
     @Test
+    void keepsTheLatestFlagOnTheDeployedVersion() {
+        seedRelease("0.1.0", BASE);
+        seedRelease("0.1.5", BASE.plusSeconds(60));
+        seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        // DT state drifted: the old version still carries isLatest, the deployed one does not
+        fake().versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", false, true), version("uuid-5", "0.1.5", true, false)));
+
+        reconciler.reconcile(REPO, "test");
+
+        // dry-run: the flag corrections are recorded, but Dependency-Track is never called
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
+        var rows = jdbc.sql("""
+                SELECT project_version, action, dry_run FROM dtrack_reconcile_audit ORDER BY id
+                """).query((row, index) -> row.getString("project_version") + "|" + row.getString("action")
+                        + "|" + row.getBoolean("dry_run")).list();
+        assertThat(rows).containsExactly(
+                "0.1.0|LATEST|true",
+                "0.1.5|LATEST|true");
+    }
+
+    @Test
+    void latestFlagAlreadyCorrectMeansNoCalls() {        seedRelease("0.1.0", BASE);
+        seedRelease("0.1.5", BASE.plusSeconds(60));
+        seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        fake().versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", false, false), version("uuid-5", "0.1.5", true, true)));
+
+        reconciler.reconcile(REPO, "test");
+
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
+        // the stale-version audit row exists, but no LATEST row
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM dtrack_reconcile_audit WHERE action = 'LATEST'
+                """).query(Long.class).single()).isZero();
+    }
+
+    @Test
     void deployedLaunchEventTriggersReconciliation() {
-        fake().versions.put("dashaun-cloud-core", List.of(version("uuid-0", "0.1.0", true)));
+        // the stale version carries the old latest flag; the deployed one does not
+        fake().versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", true, true), version("uuid-5", "0.1.5", true, false)));
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.5", BASE.plusSeconds(60));
 
@@ -151,19 +200,25 @@ class DtrackReconcileTests {
                 Category.LAUNCH, "Deployed dashaun-cloud-core 0.1.5 to tetsube", Visibility.PUBLIC, "manual",
                 new EventDetails.LaunchDetails("DEPLOYED", "0.1.5", "tetsube", "4.2.0", "25", null)));
 
-        // dry-run: the async listener records the stale decision without calling Dependency-Track
-        await().atMost(Duration.ofSeconds(10)).until(() -> auditVersionCount() == 1);
+        // dry-run: the async listener records the stale decision and the LATEST corrections
+        await().atMost(Duration.ofSeconds(10)).until(() -> auditVersionCount() >= 3);
         assertThat(fake().inactivated).isEmpty();
-        var rows = jdbc.sql("SELECT project_version, action, dry_run, production_version FROM dtrack_reconcile_audit")
-                .query((row, index) -> row.getString("project_version") + "|" + row.getString("action") + "|"
-                        + row.getBoolean("dry_run") + "|" + row.getString("production_version"))
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
+        var rows = jdbc.sql("SELECT project_version, action, dry_run FROM dtrack_reconcile_audit")
+                .query((row, index) -> row.getString("project_version") + "|" + row.getString("action"))
                 .list();
-        assertThat(rows).containsExactly("0.1.0|INACTIVATE|true|0.1.5");
+        assertThat(rows).containsExactlyInAnyOrder(
+                "0.1.0|INACTIVATE",
+                "0.1.0|LATEST",
+                "0.1.5|LATEST");
     }
 
     @Test
     void releaseEventDoesNotTriggerReconciliation() {
-        fake().versions.put("dashaun-cloud-core", List.of(version("uuid-0", "0.1.0", true)));
+        // both versions already carry the right latest flag, so the sweep writes no LATEST row
+        fake().versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", true, true)));
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.6", BASE.plusSeconds(30));
         seedDeployed("0.1.0", BASE.plusSeconds(120), "tetsube");
@@ -202,13 +257,19 @@ class DtrackReconcileTests {
     }
 
     private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active) {
-        return new DtrackClient.ProjectVersion(uuid, "dashaun-cloud-core", version, active, false);
+        return version(uuid, version, active, false);
+    }
+
+    private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active, boolean latest) {
+        return new DtrackClient.ProjectVersion(uuid, "dashaun-cloud-core", version, active, latest);
     }
 
     static class FakeDtrackClient implements DtrackClient {
 
         final Set<String> inactivated = new HashSet<>();
         final Set<String> deleted = new HashSet<>();
+        final Set<String> latestSet = new HashSet<>();
+        final Set<String> latestCleared = new HashSet<>();
 
         final java.util.Map<String, List<ProjectVersion>> versions = new java.util.HashMap<>();
 
@@ -220,6 +281,16 @@ class DtrackReconcileTests {
         @Override
         public void setInactive(ProjectVersion version) {
             inactivated.add(version.uuid());
+        }
+
+        @Override
+        public void setLatest(ProjectVersion version) {
+            latestSet.add(version.uuid());
+        }
+
+        @Override
+        public void clearLatest(ProjectVersion version) {
+            latestCleared.add(version.uuid());
         }
 
         @Override

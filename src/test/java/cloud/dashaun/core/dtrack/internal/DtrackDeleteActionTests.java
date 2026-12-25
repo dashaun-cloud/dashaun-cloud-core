@@ -48,8 +48,9 @@ class DtrackDeleteActionTests {
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.5", BASE.plusSeconds(60));
         seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        // both versions already carry the right latest flag, so the sweep records no LATEST row
         fake.versions.put("dashaun-cloud-core",
-                List.of(version("uuid-0", "0.1.0", false), version("uuid-5", "0.1.5", true)));
+                List.of(version("uuid-0", "0.1.0", false, false), version("uuid-5", "0.1.5", true, true)));
 
         reconciler.reconcile(REPO, "test");
 
@@ -75,13 +76,19 @@ class DtrackDeleteActionTests {
     }
 
     private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active) {
-        return new DtrackClient.ProjectVersion(uuid, "dashaun-cloud-core", version, active, false);
+        return version(uuid, version, active, false);
+    }
+
+    private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active, boolean latest) {
+        return new DtrackClient.ProjectVersion(uuid, "dashaun-cloud-core", version, active, latest);
     }
 
     static class FakeDtrackClient implements DtrackClient {
 
         final java.util.Set<String> inactivated = new java.util.HashSet<>();
         final java.util.Set<String> deleted = new java.util.HashSet<>();
+        final java.util.Set<String> latestSet = new java.util.HashSet<>();
+        final java.util.Set<String> latestCleared = new java.util.HashSet<>();
         final java.util.Map<String, List<ProjectVersion>> versions = new java.util.HashMap<>();
 
         @Override
@@ -92,6 +99,16 @@ class DtrackDeleteActionTests {
         @Override
         public void setInactive(ProjectVersion version) {
             inactivated.add(version.uuid());
+        }
+
+        @Override
+        public void setLatest(ProjectVersion version) {
+            latestSet.add(version.uuid());
+        }
+
+        @Override
+        public void clearLatest(ProjectVersion version) {
+            latestCleared.add(version.uuid());
         }
 
         @Override

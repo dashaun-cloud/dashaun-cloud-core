@@ -63,6 +63,24 @@ class RestDtrackClient implements DtrackClient {
     }
 
     @Override
+    public void setLatest(ProjectVersion version) {
+        String payload = json.writeValueAsString(Map.of("uuid", version.uuid(), "name", version.name(),
+                "version", version.version(), "isLatest", true));
+        rest.post().uri("/project").contentType(MediaType.APPLICATION_JSON).body(payload)
+                .retrieve().toBodilessEntity();
+        log.info("Marked as latest in Dependency-Track: {} {}", version.name(), version.version());
+    }
+
+    @Override
+    public void clearLatest(ProjectVersion version) {
+        String payload = json.writeValueAsString(Map.of("uuid", version.uuid(), "name", version.name(),
+                "version", version.version(), "isLatest", false));
+        rest.post().uri("/project").contentType(MediaType.APPLICATION_JSON).body(payload)
+                .retrieve().toBodilessEntity();
+        log.info("Cleared latest flag in Dependency-Track: {} {}", version.name(), version.version());
+    }
+
+    @Override
     public void delete(ProjectVersion version) {
         rest.delete().uri("/project/{uuid}", version.uuid()).retrieve().toBodilessEntity();
         log.info("Deleted from Dependency-Track: {} {}", version.name(), version.version());

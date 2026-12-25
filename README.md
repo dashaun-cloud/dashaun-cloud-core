@@ -250,6 +250,8 @@ A version is stale only when the Chronicle shows deployment evidence for the rep
 
 The reconciler reacts to `DEPLOYED` LAUNCH events, sweeps hourly and once at startup, and processes one repository at a time. Stale versions are recorded in the `dtrack_reconcile_audit` table with the production version, foundation, and the reason, then inactivated in Dependency-Track (`active=false`) so their findings leave the default views while history stays intact. Set `dtrack.reconcile.action` to `DELETE` to remove the project rows instead.
 
+The same sweep keeps the `isLatest` flag honest: the version the newest `DEPLOYED` launch reports gets the flag, and any other version that still carries it loses it. Those corrections land in the audit table as `LATEST` rows.
+
 | Environment variable | Property | Default | Meaning |
 | --- | --- | --- | --- |
 | `DTRACK_URL` | `dtrack.url` | `https://dependencytrack.dashaun.cloud` | Dependency-Track base URL |

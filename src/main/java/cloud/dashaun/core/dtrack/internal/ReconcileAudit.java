@@ -36,6 +36,24 @@ class ReconcileAudit {
                 .update();
     }
 
+    /** Records a decision that does not come from the policy, such as the latest-version flag. */
+    void record(String projectName, String projectVersion, String projectUuid, String action, boolean dryRun,
+            String note) {
+        jdbc.sql("""
+                INSERT INTO dtrack_reconcile_audit
+                    (project_name, project_version, project_uuid, action, dry_run, production_version,
+                     foundation, note)
+                VALUES (:projectName, :projectVersion, :projectUuid, :action, :dryRun, NULL, NULL, :note)
+                """)
+                .param("projectName", projectName)
+                .param("projectVersion", projectVersion)
+                .param("projectUuid", projectUuid)
+                .param("action", action)
+                .param("dryRun", dryRun)
+                .param("note", "[%s] %s".formatted("latest", note))
+                .update();
+    }
+
     long count() {
         return jdbc.sql("SELECT count(*) FROM dtrack_reconcile_audit").query(Long.class).single();
     }

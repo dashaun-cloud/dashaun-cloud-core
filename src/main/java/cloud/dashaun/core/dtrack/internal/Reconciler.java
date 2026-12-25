@@ -1,5 +1,6 @@
 package cloud.dashaun.core.dtrack.internal;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -110,7 +111,49 @@ class Reconciler {
         for (ReconciliationPolicy.Decision decision : decisions) {
             apply(name, decision, find(versions, decision.version()), trigger);
         }
+        applyLatest(repo, name, versions, deployments, trigger);
         return decisions;
+    }
+
+    /**
+     * Keeps the isLatest flag on the version the newest DEPLOYED launch reports, so the portfolio marks
+     * the running release. The flag does not affect findings; it drifts whenever the flag is not managed,
+     * which is why the sweep maintains it.
+     */
+    private void applyLatest(String repo, String name, List<DtrackClient.ProjectVersion> versions,
+            List<ReconciliationPolicy.Deployment> deployments, String trigger) {
+        deployments.stream()
+                .max(Comparator.comparing(ReconciliationPolicy.Deployment::deployedAt))
+                .ifPresent(deployment -> {
+                    var target = versions.stream()
+                            .filter(v -> v.version().equals(deployment.version()))
+                            .findFirst();
+                    if (target.isEmpty()) {
+                        log.debug("No Dependency-Track version for the deployed {}: {}", name, deployment.version());
+                        return;
+                    }
+                    for (var version : versions) {
+                        boolean shouldHaveFlag = version.version().equals(deployment.version());
+                        if (version.latest() == shouldHaveFlag) {
+                            continue;
+                        }
+                        String note = shouldHaveFlag
+                                ? "deployed version of " + repo + " carries the isLatest flag"
+                                : "superseded by the deployed version " + deployment.version();
+                        log.info("Latest flag {} {} -> {} [dry-run={}]", name, version.version(),
+                                shouldHaveFlag ? "set" : "cleared", properties.reconcile().dryRun());
+                        audit.record(name, version.version(), version.uuid(),
+                                shouldHaveFlag ? "LATEST" : "LATEST", properties.reconcile().dryRun(), note);
+                        if (!properties.reconcile().dryRun()) {
+                            if (shouldHaveFlag) {
+                                client.setLatest(version);
+                            }
+                            else {
+                                client.clearLatest(version);
+                            }
+                        }
+                    }
+                });
     }
 
     private void apply(String name, ReconciliationPolicy.Decision decision, DtrackClient.ProjectVersion version,
