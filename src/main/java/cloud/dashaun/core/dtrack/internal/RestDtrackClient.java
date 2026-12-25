@@ -24,8 +24,9 @@ class RestDtrackClient implements DtrackClient {
     private final JsonMapper json;
 
     RestDtrackClient(String baseUrl, String apiKey, JsonMapper json) {
+        String base = baseUrl.endsWith("/api/v1") ? baseUrl : baseUrl.replaceAll("/$", "") + "/api/v1";
         this.rest = RestClient.builder()
-                .baseUrl(baseUrl)
+                .baseUrl(base)
                 .defaultHeader("X-Api-Key", apiKey)
                 .build();
         this.json = json;
