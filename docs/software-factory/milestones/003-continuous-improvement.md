@@ -1,0 +1,29 @@
+# Factory 003 · Continuous improvement
+
+## Objective and exit test
+
+Operate a bounded queue continuously. Demonstrate automatic recovery and an idle queue when no eligible work remains.
+
+Follow the [architecture](../architecture.md), [security policy](../security.md) and [agent procedure](../README.md).
+
+### F11 · [Define verification handoff for explicitly registered projects](https://github.com/dashaun-cloud/advisor-cloud/issues/42)
+
+Depends on F8.
+
+Keep the x64 Advisor runtime in place. Define a tested external verification result contract for allowlisted repositories. Reject unknown repositories and stale revisions. Preserve existing release ownership. Do not enable new personal repositories by default.
+
+### F12 · [Dispatch bounded specialist work through RabbitMQ](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/17)
+
+Depends on F9, F10.
+
+Prove outbox delivery, deduplication, dead-letter handling, retry limits and replay after worker loss. Check broker isolation before reuse. Demonstrate direct dispatch fallback without duplicate work.
+
+### F13 · [Schedule continuous review, patching and small improvements](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/18)
+
+Depends on F11, F12.
+
+Prioritize incidents, patches and explicit requests. Bound concurrency, GPU usage, retries and changes per repository. Test a vulnerability update, verification, rollback, quarantine and pause. Track cost per accepted change and intervention rate.
+
+## Recovery and evidence
+
+Stop scheduling, isolate failed messages and restore the previous healthy release. Attach job IDs, test results, cleanup evidence and relevant revisions to the issues. Record a demonstration of continuous improvement for the community.

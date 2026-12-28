@@ -1,0 +1,59 @@
+# Factory 001 · Remote Hugo change
+
+## Objective and exit test
+
+Move Posts before Work on dashaun.com through an isolated Tetsube workflow. Verify About, Posts, Work, Book, Events, Javagrunt. Preserve every destination.
+
+Follow the [architecture](../architecture.md), [security policy](../security.md) and [agent procedure](../README.md).
+
+### F1 · [Prove disposable Cloud Foundry task execution on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/10)
+
+Depends on no previous item.
+
+Run a harmless staged task in an isolated factory space. Record CPU architecture, stack, buildpacks, quotas, V3 task status and cleanup. Test GitHub and model endpoint connectivity without exposing credentials. Demonstrate cancellation.
+
+### F2 · [Define the project catalog and durable job contract](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11)
+
+Depends on no previous item.
+
+Resolve a domain to an allowlisted repository, build profile, checks and publisher. Persist request ID, base SHA, attempt, policy and state in PostgreSQL. Test duplicate submissions, restart and cancellation.
+
+### F3 · [Stage a buildpack worker and prove a remote Hugo baseline](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/12)
+
+Depends on F1, F2.
+
+Package Java, Git, Hugo Extended and Dart Sass for the target CPU with verified checksums. Clone with submodules in a fresh CF task. Run the existing build twice. Verify isolation, cleanup and a failed build.
+
+### F4 · Rehearse the navigation swap and test rendered output
+
+Depends on F3.
+
+Rehearse the isolated menu edit and verify all links and dynamic navigation behavior.
+
+### F5 · [Verify unattended one-shot coding in a disposable workspace](https://github.com/dashaun/tau-agent/issues/1)
+
+Depends on F3.
+
+Keep Tau a CLI. Exercise a local model with a bounded prompt, restricted tools, timeouts, exit codes, cancellation and checkpoint recovery. Prove no publisher credentials are available. Document supported behavior and add tests for missing controls.
+
+### F6 · [Isolate publisher credentials and verify agent patches](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/13)
+
+Depends on F2, F3.
+
+Rerun validation on a clean checkout. Reject unauthorized paths, stale base or head, secret leakage and unexpected files. Test a short-lived repository-scoped publisher, one commit and one PR per job. Exercise the pause switch.
+
+### F7 · Move site publication to Tetsube and deliver the requested menu
+
+Depends on F4, F5, F6, F8.
+
+Publish from Tetsube, verify the live site and prove recovery.
+
+### F8 · [Verify and promote static site changes on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
+
+Depends on F6.
+
+Implement a site-specific strategy with independent checks tied to both SHAs. Serialize merges, retest after branch movement and restore the previous artifact on smoke failure. Keep managed release tags with Advisor Promote. Test a simulated stale result.
+
+## Recovery and evidence
+
+Restore the previous site artifact and revert the source change after a failed smoke test. Attach job IDs, test results, cleanup evidence and relevant revisions to the issues. Record a demonstration of remote hugo change for the community.
