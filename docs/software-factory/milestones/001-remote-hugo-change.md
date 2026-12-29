@@ -26,7 +26,7 @@ Depends on F1. Provision a dedicated runtime space (`opencode`) and a space-scop
 
 Depends on no previous item.
 
-Resolve a domain to an allowlisted repository, build profile, checks and publisher. Persist request ID, base SHA, attempt, policy and state in PostgreSQL. Test duplicate submissions, restart and cancellation.
+Resolve a domain to an allowlisted repository, build profile, checks and publisher. Persist request ID, base SHA, attempt, policy and state in PostgreSQL. Test duplicate submissions, restart and cancellation. Implemented in [PR #23](https://github.com/dashaun-cloud/dashaun-cloud-core/pull/23) (`fa352f49`).
 
 ### F3 · [Stage a buildpack worker and prove a remote Hugo baseline](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/12)
 
@@ -54,7 +54,7 @@ Rerun validation on a clean checkout. Reject unauthorized paths, stale base or h
 
 ### F7 · Deliver the requested menu through existing GitHub Actions
 
-Depends on F4, F6, F8, F16.
+Depends on F4, F6, F8, F16, F17.
 
 Run OpenCode over ACP on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence.
 
@@ -62,7 +62,7 @@ Run OpenCode over ACP on Tetsube, independently validate the menu, commit and op
 
 Depends on F6.
 
-Implement a site-specific strategy with independent checks tied to both SHAs. Serialize merges, retest after branch movement and restore the previous artifact on smoke failure. Keep managed release tags with Advisor Promote. Test a simulated stale result.
+Implement a site-specific strategy with independent checks tied to both SHAs. Serialize merges, retest after branch movement and restore the previous artifact on smoke failure. Keep managed release tags with Advisor Promote. Test a simulated stale result. See the [PR verification and delivery notes](../experiments/007-pr-verification-and-delivery.md).
 
 ## Recovery and evidence
 

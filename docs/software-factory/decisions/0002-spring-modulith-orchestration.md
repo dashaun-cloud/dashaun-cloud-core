@@ -1,11 +1,11 @@
 # ADR 0002 · Spring Modulith orchestration
 
-Status: Proposed for the pilot
+Status: Accepted
 
 ## Decision
 
-Use Core as the orchestration JVM and keep Chronicle a separate module.
+Use `dashaun-cloud-core` as the orchestration JVM and keep Chronicle a separate module. Add focused Spring Modulith modules (`catalog`, `jobs`, `publisher`, and `delivery`) with explicit `allowedDependencies`, Flyway migrations (`V5` through `V7`), PostgreSQL Testcontainers integration suites, and compile-time boundary enforcement in `ModularityTests`.
 
 ## Alternatives and consequences
 
-One service per specialist adds deployment work. Shared orchestration requires module tests and separate execution processes.
+One service per specialist adds deployment work. Shared orchestration requires module tests and separate Cloud Foundry execution processes for untrusted coding tasks and trusted PR publishing.
