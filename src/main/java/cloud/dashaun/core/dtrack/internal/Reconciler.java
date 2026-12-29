@@ -46,7 +46,8 @@ class Reconciler {
         }
     }
 
-    @Scheduled(fixedDelayString = "${dtrack.reconcile.interval:1h}")
+    @Scheduled(fixedDelayString = "${dtrack.reconcile.interval:5m}",
+            initialDelayString = "${dtrack.reconcile.interval:5m}")
     public void scheduled() {
         sweep("schedule");
     }

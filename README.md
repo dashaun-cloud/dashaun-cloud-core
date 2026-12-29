@@ -252,7 +252,7 @@ Every release uploads its SBOM to OWASP Dependency-Track as a new project versio
 
 A version is stale only when the Chronicle shows deployment evidence for the repository and, for every foundation, the version is neither the deployed one nor released after that foundation's latest deployment. Rollbacks, in-flight releases, and repositories without any `DEPLOYED` LAUNCH event are never touched, and a version with no RELEASE event is never touched either.
 
-The reconciler reacts to `DEPLOYED` LAUNCH events, sweeps hourly and once at startup, and processes one repository at a time. Stale versions are recorded in the `dtrack_reconcile_audit` table with the production version, foundation, and the reason, then inactivated in Dependency-Track (`active=false`) so their findings leave the default views while history stays intact. Set `dtrack.reconcile.action` to `DELETE` to remove the project rows instead.
+The reconciler reacts to `DEPLOYED` LAUNCH events, sweeps every 5 minutes and once at startup, and processes one repository at a time. Stale versions are recorded in the `dtrack_reconcile_audit` table with the production version, foundation, and the reason, then inactivated in Dependency-Track (`active=false`) so their findings leave the default views while history stays intact. Set `dtrack.reconcile.action` to `DELETE` to remove the project rows instead.
 
 The same sweep keeps the `isLatest` flag honest: the version the newest `DEPLOYED` launch reports gets the flag, and any other version that still carries it loses it. Those corrections land in the audit table as `LATEST` rows.
 
@@ -263,7 +263,7 @@ The same sweep keeps the `isLatest` flag honest: the version the newest `DEPLOYE
 | `DTRACK_RECONCILE_ENABLED` | `dtrack.reconcile.enabled` | `false` | Master switch for the reconciler |
 | `DTRACK_RECONCILE_DRY_RUN` | `dtrack.reconcile.dry-run` | `true` | Record decisions and audit rows without touching Dependency-Track |
 | `DTRACK_RECONCILE_ACTION` | `dtrack.reconcile.action` | `INACTIVATE` | `INACTIVATE` or `DELETE` for stale versions |
-| `DTRACK_RECONCILE_INTERVAL` | `dtrack.reconcile.interval` | `1h` | Time between sweeps |
+| `DTRACK_RECONCILE_INTERVAL` | `dtrack.reconcile.interval` | `5m` | Time between sweeps |
 
 Enable it on Cloud Foundry with `cf set-env dashaun-cloud-core DTRACK_RECONCILE_API_KEY <key>` and `cf set-env dashaun-cloud-core DTRACK_RECONCILE_ENABLED true`, then restart. `set-env` values survive pushes, and toggles apply on restart without a redeploy. Keep `DTRACK_RECONCILE_DRY_RUN` at its default for the first run and review the audit table before turning it off. The reconciler API key belongs to a dedicated Dependency-Track team with only `VIEW_PORTFOLIO`, `PORTFOLIO_ACCESS_CONTROL_BYPASS`, and `PORTFOLIO_MANAGEMENT_UPDATE` permissions, and the same key is stored as the `DTRACK_RECONCILE_API_KEY` repository secret for local runs.
 

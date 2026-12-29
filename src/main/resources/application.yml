@@ -27,7 +27,7 @@ dtrack:
     enabled: ${DTRACK_RECONCILE_ENABLED:false}
     dry-run: ${DTRACK_RECONCILE_DRY_RUN:true}
     action: ${DTRACK_RECONCILE_ACTION:INACTIVATE}
-    interval: ${DTRACK_RECONCILE_INTERVAL:1h}
+    interval: ${DTRACK_RECONCILE_INTERVAL:5m}
 
 factory:
   catalog:
