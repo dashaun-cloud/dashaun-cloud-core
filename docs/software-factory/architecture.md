@@ -12,10 +12,10 @@ flowchart TD
  Task --> Tau[Tau CLI]
  Tau --> Router[Local inference gateway]
  Task --> Verify[Clean verification task]
- Verify --> Publisher[Trusted publisher on CF]
+ Verify --> Publisher[Trusted PR writer on CF]
  Publisher --> Git[GitHub]
- Git --> Delivery[Site publisher or managed Advisor release]
- Delivery --> Chronicle[Chronicle in Core]
+ Git --> Bind independent checks to the base and head SHAs. Retest after branch movement. Observe the existing GitHub Actions run for the merged revision. Test stale results and a failed smoke check. Recover through the existing delivery path. Keep production credentials out of Tetsube development tasks.[GitHub Actions delivery]
+ Bind independent checks to the base and head SHAs. Retest after branch movement. Observe the existing GitHub Actions run for the merged revision. Test stale results and a failed smoke check. Recover through the existing delivery path. Keep production credentials out of Tetsube development tasks. --> Chronicle[Chronicle in Core]
  Chronicle --> Editorial[Editorial workflows]
 ```
 
@@ -24,11 +24,12 @@ flowchart TD
 | Core | One orchestration JVM. Separate intake, catalog, planning, scheduling, policy, model routing, workspace, verification and workflow modules. Test boundaries with Spring Modulith. |
 | PostgreSQL | Mutable job state, leases, checkpoints and durable event publications. Enforce unique request IDs. |
 | Chronicle | Immutable sanitized outcomes and domain timelines. Keep detailed artifacts in restricted storage. |
-| Cloud Foundry | Stage worker toolchains with buildpacks. Run each checkout, build, review and publication in isolated tasks on Tetsube. |
+| Cloud Foundry | Stage worker toolchains with buildpacks. Run development checkouts, builds, reviews and PR creation in isolated tasks on Tetsube. |
 | Tau and local inference | Edit within a bounded workspace. Select models by measured quality, latency and cost. |
-| Advisor Cloud | Own managed Spring upgrades, verification and release tags on its supported x64 host. Keep the Hugo path independent on Tetsube. |
+| Advisor Cloud | Own managed Spring upgrades, verification and release tags on its supported x64 host. Keep site publishing in GitHub Actions. |
 | GitHub | Store code, design, issues, PRs and the cross-repository queue. |
 | DevRel workflows | Consume sanitized evidence for articles, demonstrations and Greenroom. Confirm the platform repository before integration. |
+| dashaun-cloud/.github | Maintain versioned reusable verification and delivery workflows. Site repositories own thin callers and deployment configuration. |
 | Shared memory | Point agents to the canonical plan and record durable preferences. |
 
 ## Interfaces

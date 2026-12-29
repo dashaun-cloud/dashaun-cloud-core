@@ -6,7 +6,7 @@ The sequence below uses acceptance criteria instead of calendar commitments. Sta
 
 ## [Factory 001 · Remote Hugo change](milestones/001-remote-hugo-change.md)
 
-Move Posts before Work on dashaun.com through an isolated Tetsube workflow. Verify About, Posts, Work, Book, Events, Javagrunt. Preserve every destination.
+Move Posts before Work on dashaun.com with development on Tetsube and publication through existing GitHub Actions. Verify About, Posts, Work, Book, Events, Javagrunt. Preserve every destination.
 
 F1 · [Prove disposable Cloud Foundry task execution on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/10)
 
@@ -20,9 +20,9 @@ F5 · [Verify unattended one-shot coding in a disposable workspace](https://gith
 
 F6 · [Isolate publisher credentials and verify agent patches](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/13)
 
-F7 · Move site publication to Tetsube and deliver the requested menu
+F7 · Deliver the requested menu through existing GitHub Actions
 
-F8 · [Verify and promote static site changes on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
+F8 · [Verify the PR and track the existing site deployment](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
 
 ## [Factory 002 · Conversational delivery](milestones/002-conversational-delivery.md)
 
@@ -47,3 +47,9 @@ F13 · [Schedule continuous review, patching and small improvements](https://git
 Generate a factual weekly draft and a reproducible presentation from verified changes.
 
 F14 · [Generate a weekly engineering digest and replayable demo](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/19)
+
+
+
+## Independent delivery improvement
+
+[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. Factory 001 can ship through the existing GitHub Actions workflow without waiting for F15.

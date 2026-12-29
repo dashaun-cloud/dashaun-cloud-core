@@ -27,3 +27,7 @@ Prioritize incidents, patches and explicit requests. Bound concurrency, GPU usag
 ## Recovery and evidence
 
 Stop scheduling, isolate failed messages and restore the previous healthy release. Attach job IDs, test results, cleanup evidence and relevant revisions to the issues. Record a demonstration of continuous improvement for the community.
+
+## Independent delivery improvement
+
+[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. Factory 001 can ship through the existing GitHub Actions workflow without waiting for F15.

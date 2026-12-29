@@ -2,7 +2,7 @@
 
 ## Objective and exit test
 
-Move Posts before Work on dashaun.com through an isolated Tetsube workflow. Verify About, Posts, Work, Book, Events, Javagrunt. Preserve every destination.
+Move Posts before Work on dashaun.com with development on Tetsube and publication through existing GitHub Actions. Verify About, Posts, Work, Book, Events, Javagrunt. Preserve every destination.
 
 Follow the [architecture](../architecture.md), [security policy](../security.md) and [agent procedure](../README.md).
 
@@ -42,13 +42,13 @@ Depends on F2, F3.
 
 Rerun validation on a clean checkout. Reject unauthorized paths, stale base or head, secret leakage and unexpected files. Test a short-lived repository-scoped publisher, one commit and one PR per job. Exercise the pause switch.
 
-### F7 · Move site publication to Tetsube and deliver the requested menu
+### F7 · Deliver the requested menu through existing GitHub Actions
 
 Depends on F4, F5, F6, F8.
 
-Publish from Tetsube, verify the live site and prove recovery.
+Run Tau on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence.
 
-### F8 · [Verify and promote static site changes on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
+### F8 · [Verify the PR and track the existing site deployment](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
 
 Depends on F6.
 

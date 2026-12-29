@@ -18,3 +18,5 @@ Start with the [roadmap](roadmap.md) and the [private project](https://github.co
 The implementing agent updates issues and project fields at each transition until F10 automates reconciliation. Each week, check stale claims, failed jobs, dependencies, missing evidence and story candidates. Review the roadmap after each milestone. Change architecture and decision records in the same PR as a design change. Keep live status in GitHub Projects.
 
 Read the [vision](vision.md), [architecture](architecture.md) and [decision records](decisions/). This directory describes the target design. Issues track implementation.
+
+[ADR 0005](decisions/0005-centralized-delivery.md) defines the boundary between Tetsube development and GitHub Actions delivery.
