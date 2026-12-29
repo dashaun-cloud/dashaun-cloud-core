@@ -50,7 +50,7 @@ Keep Tau a CLI. Exercise a local model with a bounded prompt, restricted tools, 
 
 Depends on F2, F3.
 
-Rerun validation on a clean checkout. Reject unauthorized paths, stale base or head, secret leakage and unexpected files. Test a short-lived repository-scoped publisher, one commit and one PR per job. Exercise the pause switch.
+Rerun validation on a clean checkout. Reject unauthorized paths, stale base or head, secret leakage and unexpected files. Test a short-lived repository-scoped publisher, one commit and one PR per job. Exercise the pause switch. See the [publisher isolation notes](../experiments/006-publisher-isolation.md).
 
 ### F7 · Deliver the requested menu through existing GitHub Actions
 
