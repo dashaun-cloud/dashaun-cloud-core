@@ -1,6 +1,7 @@
 package cloud.dashaun.core.chronicle;
 
 import java.time.Instant;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
@@ -33,6 +34,20 @@ public sealed interface EventDetails {
 
     record ReleaseDetails(@NotBlank String version, @Nullable String tag, @Nullable Boolean prerelease,
             @Nullable String releaseUrl, @Nullable String sbomUrl) implements EventDetails {}
+
+    record FactoryOutcomeDetails(
+            @NotBlank String jobId,
+            @NotBlank String outcome,
+            @Nullable String baseSha,
+            @Nullable String headSha,
+            @Nullable String mergeCommitSha,
+            @Nullable String recoveryCommitSha,
+            @Nullable Integer prNumber,
+            @Nullable String prUrl,
+            @Nullable String deploymentUrl,
+            @Nullable String liveUrl,
+            @Nullable List<String> passedChecks,
+            @Nullable List<String> failedChecks) implements EventDetails {}
 
     enum Component {
         @JsonProperty("spring-boot") SPRING_BOOT,

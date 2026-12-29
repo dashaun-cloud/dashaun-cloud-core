@@ -29,7 +29,8 @@ public record ChronicleEvent(
                 @JsonSubTypes.Type(value = EventDetails.FeatureDetails.class, name = "FEATURE"),
                 @JsonSubTypes.Type(value = EventDetails.ChaosDetails.class, name = "CHAOS"),
                 @JsonSubTypes.Type(value = EventDetails.LaunchDetails.class, name = "LAUNCH"),
-                @JsonSubTypes.Type(value = EventDetails.ReleaseDetails.class, name = "RELEASE")
+                @JsonSubTypes.Type(value = EventDetails.ReleaseDetails.class, name = "RELEASE"),
+                @JsonSubTypes.Type(value = EventDetails.FactoryOutcomeDetails.class, name = "FACTORY")
         }) EventDetails details) {
 
     public static final String ID_PATTERN =
@@ -48,7 +49,8 @@ public record ChronicleEvent(
         FEATURE(EventDetails.FeatureDetails.class),
         CHAOS(EventDetails.ChaosDetails.class),
         LAUNCH(EventDetails.LaunchDetails.class),
-        RELEASE(EventDetails.ReleaseDetails.class);
+        RELEASE(EventDetails.ReleaseDetails.class),
+        FACTORY(EventDetails.FactoryOutcomeDetails.class);
 
         private final Class<? extends EventDetails> detailsType;
 
