@@ -1,7 +1,9 @@
 package cloud.dashaun.core.dtrack.internal;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -108,10 +110,11 @@ class Reconciler {
                 .toList();
         List<ReconciliationPolicy.Decision> decisions = policy.decide(
                 versions.stream().map(DtrackClient.ProjectVersion::version).toList(), releases, deployments);
+        List<DtrackClient.ProjectVersion> current = new ArrayList<>(versions.size());
         for (ReconciliationPolicy.Decision decision : decisions) {
-            apply(name, decision, find(versions, decision.version()), trigger);
+            apply(name, decision, find(versions, decision.version()), trigger).ifPresent(current::add);
         }
-        applyLatest(repo, name, versions, deployments, trigger);
+        applyLatest(repo, name, current, deployments, trigger);
         return decisions;
     }
 
@@ -156,30 +159,31 @@ class Reconciler {
                 });
     }
 
-    private void apply(String name, ReconciliationPolicy.Decision decision, DtrackClient.ProjectVersion version,
-            String trigger) {
+    private Optional<DtrackClient.ProjectVersion> apply(String name, ReconciliationPolicy.Decision decision,
+            DtrackClient.ProjectVersion version, String trigger) {
         boolean dryRun = properties.reconcile().dryRun();
         if (decision.status() == ReconciliationPolicy.Status.STALE) {
             var action = properties.reconcile().action();
             if (action == DtrackProperties.Reconcile.Action.INACTIVATE && !version.active()) {
                 log.debug("Already inactive in Dependency-Track: {} {}", name, decision.version());
-                return;
+                return Optional.of(version);
             }
             log.info("Stale version {} {} ({}): {} [dry-run={}]", name, decision.version(), action,
                     decision.note(), dryRun);
             audit.record(decision, version, action.name(), dryRun, trigger);
-            if (!dryRun) {
-                if (action == DtrackProperties.Reconcile.Action.DELETE) {
+            if (action == DtrackProperties.Reconcile.Action.DELETE) {
+                if (!dryRun) {
                     client.delete(version);
                 }
-                else {
-                    client.setInactive(version);
-                }
+                return Optional.empty();
             }
+            if (!dryRun) {
+                client.setInactive(version);
+            }
+            return Optional.of(version.withActive(false));
         }
-        else {
-            log.debug("Keep {} {}: {}", name, decision.version(), decision.note());
-        }
+        log.debug("Keep {} {}: {}", name, decision.version(), decision.note());
+        return Optional.of(version);
     }
 
     private static DtrackClient.ProjectVersion find(List<DtrackClient.ProjectVersion> versions, String version) {

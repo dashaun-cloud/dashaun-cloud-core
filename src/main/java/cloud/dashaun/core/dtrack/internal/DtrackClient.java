@@ -6,7 +6,12 @@ import java.util.List;
 interface DtrackClient {
 
     /** One project row: the name plus version pair that identifies it. */
-    record ProjectVersion(String uuid, String name, String version, boolean active, boolean latest) {}
+    record ProjectVersion(String uuid, String name, String version, boolean active, boolean latest) {
+
+        ProjectVersion withActive(boolean active) {
+            return new ProjectVersion(uuid, name, version, active, latest);
+        }
+    }
 
     /** All versions of the project with the given name. */
     List<ProjectVersion> versions(String name);

@@ -41,6 +41,11 @@ class DtrackDeleteActionTests {
         jdbc.sql("DELETE FROM dtrack_reconcile_audit").update();
         jdbc.sql("DELETE FROM event_publication").update();
         jdbc.sql("DELETE FROM chronicle_events").update();
+        fake.inactivated.clear();
+        fake.deleted.clear();
+        fake.latestSet.clear();
+        fake.latestCleared.clear();
+        fake.versions.clear();
     }
 
     @Test
@@ -60,6 +65,26 @@ class DtrackDeleteActionTests {
                 .query((row, index) -> row.getString("action") + "|" + row.getBoolean("dry_run"))
                 .list();
         assertThat(rows).containsExactly("DELETE|false");
+    }
+
+    @Test
+    void deleteActionSkipsClearLatestOnDeletedVersion() {
+        seedRelease("0.1.0", BASE);
+        seedRelease("0.1.5", BASE.plusSeconds(60));
+        seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
+        fake.versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", true, true), version("uuid-5", "0.1.5", true, false)));
+
+        reconciler.reconcile(REPO, "test");
+
+        assertThat(fake.deleted).containsExactly("uuid-0");
+        assertThat(fake.latestCleared).isEmpty();
+        assertThat(fake.latestSet).containsExactly("uuid-5");
+        var rows = jdbc.sql("SELECT project_version, action, dry_run FROM dtrack_reconcile_audit ORDER BY id")
+                .query((row, index) -> row.getString("project_version") + "|" + row.getString("action") + "|"
+                        + row.getBoolean("dry_run"))
+                .list();
+        assertThat(rows).containsExactly("0.1.0|DELETE|false", "0.1.5|LATEST|false");
     }
 
     private void seedRelease(String version, Instant when) {
