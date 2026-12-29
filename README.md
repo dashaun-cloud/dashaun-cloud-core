@@ -16,7 +16,7 @@ The service is built on Spring Boot 4.2.1.1, Spring Modulith 2.2.0, Java 25, Spr
 
 ## How is the Software Factory backend organized?
 
-One deployable Spring Boot application contains twelve Spring Modulith modules with strict compile-time and test-verified boundaries.
+One deployable Spring Boot application contains thirteen Spring Modulith modules with strict compile-time and test-verified boundaries.
 
 | Module | Role |
 | --- | --- |
@@ -32,8 +32,9 @@ One deployable Spring Boot application contains twelve Spring Modulith modules w
 | Publisher | Verifies clean-checkout patches, enforces global and per-project pause switches, brokers repository-scoped GitHub App tokens, and enforces one commit and one PR per job. |
 | Delivery | Binds independent PR checks to base and head SHAs, serializes merges per repository, tracks existing GitHub Actions site deployments, runs smoke checks, and coordinates recovery. |
 | Intake | Exposes authenticated HTTP (`/api/v1/factory/**`) and Streamable HTTP MCP (`POST /mcp`) operations with per-project read/write authorization, redacted diffs, durable evidence, and idempotent no-op repeat detection. |
+| Reconcile | Records sanitized `FACTORY` Chronicle outcomes, reconciles GitHub Project status from durable evidence across duplicate, missed, and out-of-order events, reports stale work, and replays outcomes from checkpoints. |
 
-Flyway manages the PostgreSQL schema from V1 through V8: [Chronicle events](src/main/resources/db/migration/V1__create_chronicle_events.sql), [release category](src/main/resources/db/migration/V2__add_release_category.sql), [Dependency-Track audit](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql), [LATEST audit action](src/main/resources/db/migration/V4__allow_latest_audit_action.sql), [durable factory jobs](src/main/resources/db/migration/V5__create_factory_jobs.sql), [publisher pause and publication records](src/main/resources/db/migration/V6__create_factory_publications.sql), [PR verification, merge locks, and site deliveries](src/main/resources/db/migration/V7__create_factory_deliveries.sql), and [conversational intake metadata and diffs](src/main/resources/db/migration/V8__create_factory_intake.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
+Flyway manages the PostgreSQL schema from V1 through V10: [Chronicle events](src/main/resources/db/migration/V1__create_chronicle_events.sql), [release category](src/main/resources/db/migration/V2__add_release_category.sql), [Dependency-Track audit](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql), [LATEST audit action](src/main/resources/db/migration/V4__allow_latest_audit_action.sql), [durable factory jobs](src/main/resources/db/migration/V5__create_factory_jobs.sql), [publisher pause and publication records](src/main/resources/db/migration/V6__create_factory_publications.sql), [PR verification, merge locks, and site deliveries](src/main/resources/db/migration/V7__create_factory_deliveries.sql), [conversational intake metadata and diffs](src/main/resources/db/migration/V8__create_factory_intake.sql), [factory Chronicle category](src/main/resources/db/migration/V9__add_factory_chronicle_category.sql), and [outcome records, reconciliation state, and replay checkpoints](src/main/resources/db/migration/V10__create_factory_reconciliation.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
 
 ## What does the Chronicle REST API expose?
 
@@ -53,7 +54,7 @@ Flyway manages the PostgreSQL schema from V1 through V8: [Chronicle events](src/
 | `POST /api/v1/factory/jobs/{jobId}/cancel` | Requests idempotent cancellation for a queued or in-flight job. |
 | `POST /mcp` | Exposes `factory_submit`, `factory_status`, `factory_projects`, `factory_diff`, `factory_evidence`, `factory_cancel`, and `factory_history` over authenticated Streamable HTTP JSON-RPC 2.0. |
 
-Events use UUIDs or ULIDs and ISO 8601 timestamps. The seven event categories are `UPGRADE`, `SECURITY`, `RESTAGE`, `FEATURE`, `CHAOS`, `LAUNCH`, and `RELEASE`. The envelope's `category` selects the schema for its `details` JSONB payload.
+Events use UUIDs or ULIDs and ISO 8601 timestamps. The eight event categories are `UPGRADE`, `SECURITY`, `RESTAGE`, `FEATURE`, `CHAOS`, `LAUNCH`, `RELEASE`, and `FACTORY`. The envelope's `category` selects the schema for its `details` JSONB payload.
 
 Both timeline endpoints accept these query parameters:
 
