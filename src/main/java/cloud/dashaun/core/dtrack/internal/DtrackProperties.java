@@ -22,7 +22,7 @@ record DtrackProperties(@DefaultValue("https://dependencytrack.dashaun.cloud") S
      * @param onStartup run a sweep as soon as the context is ready
      */
     record Reconcile(@DefaultValue("false") boolean enabled, @DefaultValue("true") boolean dryRun,
-            @DefaultValue Action action, @DefaultValue("1h") Duration interval,
+            @DefaultValue Action action, @DefaultValue("5m") Duration interval,
             @DefaultValue("true") boolean onStartup) {
 
         enum Action {
