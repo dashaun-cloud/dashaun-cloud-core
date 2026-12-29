@@ -17,6 +17,8 @@ public interface FactoryJobs {
 
     List<FactoryJob> findActive();
 
+    List<FactoryJob> findRecent(@Nullable String domain, int limit);
+
     List<FactoryJob> findRecoverableAfterRestart(Instant now);
 
     FactoryJob transition(String jobId, JobState targetState, @Nullable String reason);

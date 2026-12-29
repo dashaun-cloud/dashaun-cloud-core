@@ -91,6 +91,16 @@ class FactoryJobService implements FactoryJobs {
 
     @Override
     @Transactional(readOnly = true)
+    public List<FactoryJob> findRecent(@Nullable String domain, int limit) {
+        if (limit < 1 || limit > 200) {
+            throw new IllegalArgumentException("limit must be between 1 and 200");
+        }
+        String normalized = domain == null || domain.isBlank() ? null : ProjectEntry.normalizeDomain(domain);
+        return store.findRecent(normalized, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<FactoryJob> findActive() {
         return store.findActive();
     }
