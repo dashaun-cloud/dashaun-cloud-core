@@ -46,9 +46,11 @@ class DtrackReconcileTests {
 
     @AfterEach
     void resetDatabase() {
+        awaitPublicationsCompleted();
         jdbc.sql("DELETE FROM dtrack_reconcile_audit").update();
         jdbc.sql("DELETE FROM event_publication").update();
         jdbc.sql("DELETE FROM chronicle_events").update();
+        fake().reset();
     }
 
     @Test
@@ -97,18 +99,23 @@ class DtrackReconcileTests {
 
     @Test
     void productionAndInFlightVersionsAreNeverTouched() {
-        seedRelease("0.1.0", BASE);
         seedRelease("0.1.5", BASE.plusSeconds(60));
         seedDeployed("0.1.5", BASE.plusSeconds(120), "tetsube");
         // A newer release landed after the latest deploy: in flight, its deploy is still pending
         seedRelease("0.1.6", BASE.plusSeconds(150));
         fake().versions.put("dashaun-cloud-core",
-                List.of(version("uuid-0", "0.1.0", true), version("uuid-5", "0.1.5", true),
-                        version("uuid-6", "0.1.6", true)));
+                List.of(version("uuid-5", "0.1.5", true, true), version("uuid-6", "0.1.6", true, false)));
 
-        reconciler.reconcile(REPO, "test");
+        var decisions = reconciler.reconcile(REPO, "test");
 
+        assertThat(decisions).extracting(ReconciliationPolicy.Decision::version,
+                ReconciliationPolicy.Decision::status).containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("0.1.5", ReconciliationPolicy.Status.KEEP_PRODUCTION),
+                        org.assertj.core.groups.Tuple.tuple("0.1.6", ReconciliationPolicy.Status.KEEP_IN_FLIGHT));
         assertThat(fake().inactivated).isEmpty();
+        assertThat(fake().deleted).isEmpty();
+        assertThat(fake().latestSet).isEmpty();
+        assertThat(fake().latestCleared).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM dtrack_reconcile_audit").query(Long.class).single()).isZero();
     }
 
@@ -190,18 +197,19 @@ class DtrackReconcileTests {
 
     @Test
     void deployedLaunchEventTriggersReconciliation() {
+        seedRelease("0.1.0", BASE);
+        seedRelease("0.1.5", BASE.plusSeconds(60));
         // the stale version carries the old latest flag; the deployed one does not
         fake().versions.put("dashaun-cloud-core",
                 List.of(version("uuid-0", "0.1.0", true, true), version("uuid-5", "0.1.5", true, false)));
-        seedRelease("0.1.0", BASE);
-        seedRelease("0.1.5", BASE.plusSeconds(60));
 
         ingestion.ingest(new ChronicleEvent(UUID.randomUUID().toString(), Instant.now(), "dashaun.cloud", REPO,
                 Category.LAUNCH, "Deployed dashaun-cloud-core 0.1.5 to tetsube", Visibility.PUBLIC, "manual",
                 new EventDetails.LaunchDetails("DEPLOYED", "0.1.5", "tetsube", "4.2.0", "25", null)));
 
         // dry-run: the async listener records the stale decision and the LATEST corrections
-        await().atMost(Duration.ofSeconds(10)).until(() -> auditVersionCount() >= 3);
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> auditVersionCount() >= 3 && incompletePublicationCount() == 0);
         assertThat(fake().inactivated).isEmpty();
         assertThat(fake().latestSet).isEmpty();
         assertThat(fake().latestCleared).isEmpty();
@@ -216,19 +224,21 @@ class DtrackReconcileTests {
 
     @Test
     void releaseEventDoesNotTriggerReconciliation() {
-        // both versions already carry the right latest flag, so the sweep writes no LATEST row
-        fake().versions.put("dashaun-cloud-core",
-                List.of(version("uuid-0", "0.1.0", true, true)));
         seedRelease("0.1.0", BASE);
         seedRelease("0.1.6", BASE.plusSeconds(30));
         seedDeployed("0.1.0", BASE.plusSeconds(120), "tetsube");
+        // both versions already carry the right latest flag, so the sweep writes no LATEST row
+        fake().versions.put("dashaun-cloud-core",
+                List.of(version("uuid-0", "0.1.0", true, true)));
+        long completedBefore = completedPublicationCount();
 
         ingestion.ingest(new ChronicleEvent(UUID.randomUUID().toString(), Instant.now(), "dashaun.cloud", REPO,
                 Category.RELEASE, "Released 0.1.6", Visibility.PUBLIC, "manual",
                 new EventDetails.ReleaseDetails("0.1.6", "v0.1.6", false, null, null)));
 
         // The publication completes once every listener ran; a RELEASE event triggers no reconciliation
-        await().atMost(Duration.ofSeconds(10)).until(() -> completedPublicationCount() >= 1);
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> completedPublicationCount() > completedBefore && incompletePublicationCount() == 0);
         assertThat(fake().inactivated).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM dtrack_reconcile_audit").query(Long.class).single()).isZero();
     }
@@ -243,10 +253,21 @@ class DtrackReconcileTests {
                 .single();
     }
 
+    private long incompletePublicationCount() {
+        return jdbc.sql("SELECT count(*) FROM event_publication WHERE completion_date IS NULL")
+                .query(Long.class)
+                .single();
+    }
+
+    private void awaitPublicationsCompleted() {
+        await().atMost(Duration.ofSeconds(10)).until(() -> incompletePublicationCount() == 0);
+    }
+
     private void seedRelease(String version, Instant when) {
         ingestion.ingest(new ChronicleEvent(UUID.randomUUID().toString(), when, "dashaun.cloud", REPO,
                 Category.RELEASE, "Released " + version, Visibility.PUBLIC, "manual",
                 new EventDetails.ReleaseDetails(version, "v" + version, false, null, null)));
+        awaitPublicationsCompleted();
     }
 
     private void seedDeployed(String version, Instant when, String foundation) {
@@ -254,6 +275,7 @@ class DtrackReconcileTests {
                 Category.LAUNCH, "Deployed dashaun-cloud-core " + version + " to " + foundation, Visibility.PUBLIC,
                 "manual",
                 new EventDetails.LaunchDetails("DEPLOYED", version, foundation, "4.2.0", "25", null)));
+        awaitPublicationsCompleted();
     }
 
     private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active) {
@@ -272,6 +294,14 @@ class DtrackReconcileTests {
         final Set<String> latestCleared = new HashSet<>();
 
         final java.util.Map<String, List<ProjectVersion>> versions = new java.util.HashMap<>();
+
+        void reset() {
+            inactivated.clear();
+            deleted.clear();
+            latestSet.clear();
+            latestCleared.clear();
+            versions.clear();
+        }
 
         @Override
         public List<ProjectVersion> versions(String name) {

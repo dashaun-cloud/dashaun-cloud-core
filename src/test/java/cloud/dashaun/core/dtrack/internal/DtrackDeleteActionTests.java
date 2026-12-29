@@ -1,5 +1,6 @@
 package cloud.dashaun.core.dtrack.internal;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * The dry-run=false and DELETE variants boot their own context: the reconciler must actually call the
@@ -38,6 +40,7 @@ class DtrackDeleteActionTests {
 
     @AfterEach
     void resetDatabase() {
+        awaitPublicationsCompleted();
         jdbc.sql("DELETE FROM dtrack_reconcile_audit").update();
         jdbc.sql("DELETE FROM event_publication").update();
         jdbc.sql("DELETE FROM chronicle_events").update();
@@ -87,10 +90,18 @@ class DtrackDeleteActionTests {
         assertThat(rows).containsExactly("0.1.0|DELETE|false", "0.1.5|LATEST|false");
     }
 
+    private void awaitPublicationsCompleted() {
+        await().atMost(Duration.ofSeconds(10)).until(() -> jdbc
+                .sql("SELECT count(*) FROM event_publication WHERE completion_date IS NULL")
+                .query(Long.class)
+                .single() == 0);
+    }
+
     private void seedRelease(String version, Instant when) {
         ingestion.ingest(new ChronicleEvent(UUID.randomUUID().toString(), when, "dashaun.cloud", REPO,
                 Category.RELEASE, "Released " + version, Visibility.PUBLIC, "manual",
                 new EventDetails.ReleaseDetails(version, "v" + version, false, null, null)));
+        awaitPublicationsCompleted();
     }
 
     private void seedDeployed(String version, Instant when, String foundation) {
@@ -98,6 +109,7 @@ class DtrackDeleteActionTests {
                 Category.LAUNCH, "Deployed dashaun-cloud-core " + version + " to " + foundation, Visibility.PUBLIC,
                 "manual",
                 new EventDetails.LaunchDetails("DEPLOYED", version, foundation, "4.2.0", "25", null)));
+        awaitPublicationsCompleted();
     }
 
     private static DtrackClient.ProjectVersion version(String uuid, String version, boolean active) {
