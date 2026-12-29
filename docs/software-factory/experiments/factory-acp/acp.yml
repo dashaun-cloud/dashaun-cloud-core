@@ -1,0 +1,13 @@
+applications:
+- name: factory-acp-probe
+  path: target/factory-acp-1.jar
+  stack: cflinuxfs4
+  memory: 2G
+  disk_quota: 2G
+  no-route: true
+  instances: 0
+  buildpacks:
+  - opencode_supply_arm64
+  - java_buildpack
+  env:
+    JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ } }'

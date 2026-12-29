@@ -257,3 +257,5 @@ The V3 build took 54 seconds. The full push took 66 seconds. Staging verified bo
 All three tasks succeeded. The cell confirmed container destruction. The staged app has zero running instances and no route. These observations cover a single trial. Task time includes scheduling and teardown.
 
 The interactive operator had administrator privileges. [Issue 22](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/22) tracks a dedicated dispatcher. [Issue 21](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21) covers the Spring AI harness and authenticated inference. This experiment stopped at ACP initialization.
+
+[Next experiment · A local model writes exactly 18 bytes through the Spring AI ACP harness](002-acp-inference.md)
