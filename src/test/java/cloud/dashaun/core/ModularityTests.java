@@ -13,7 +13,7 @@ class ModularityTests {
         var modules = ApplicationModules.of(DashaunCloudCoreApplication.class);
         modules.verify();
         assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
-                .containsExactlyInAnyOrder("chronicle", "security", "agents", "chaos", "identity", "github", "dtrack", "catalog", "jobs", "publisher");
+                .containsExactlyInAnyOrder("chronicle", "security", "agents", "chaos", "identity", "github", "dtrack", "catalog", "jobs", "publisher", "delivery");
         new Documenter(modules).writeDocumentation();
     }
 }
