@@ -199,3 +199,61 @@ applications:
   env:
     JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ } }'
 ```
+
+## December 28, 2026 · The packaged run
+
+The first probe fetched OpenCode on every run. The second probe contained only Probe.class and Handshake.class. The buildpack supplied the executable. This made it possible to test the path an unattended task will use.
+
+### Build and register
+
+Start from [f3a4af9](https://github.com/cpage-pivotal/opencode-supply-buildpack/tree/f3a4af9cc2e02040ebf4aa255a31f16a7ac1a6e0). Cache the ARM64 dependencies with scripts/cache-dependencies.sh. Verify the jq and OpenCode digests against the manifest. The local package has two changes.
+
+1. Remove curl from the prerequisite loop in bin/supply. Keep tar and gzip.
+2. Return failure immediately from download_atomic in lib/installer.sh. A missing bundled dependency must fail staging.
+
+The ZIP contains bin, lib, config, dependencies, VERSION and LICENSE at its root. Preserve executable permissions for bin/detect and bin/supply. The deployed ZIP has SHA-256 `30c121bcf807f473de0b8a82f0bb5cea3649bc3b5eae4fd7745eef4432a2145f`. Archive timestamps can change the ZIP digest on rebuild.
+
+The 129,422,976-byte package exceeded the public proxy limit. Upload through the direct CF endpoint with certificate verification. Register disabled, check READY, then enable. The package occupies position 4 on cflinuxfs4. Its detect script exits 1. Apps must select it explicitly.
+
+### Repeat the experiment
+
+In Handshake.java above, replace Fetch.main(args) with Probe.main(new String[]{"version"}). Replace the literal /tmp/opencode path with System.getenv("OPENCODE_CLI_PATH"). Save this manifest as packaged.yml.
+
+```yaml
+applications:
+- name: factory-f1-probe
+  path: probe.jar
+  stack: cflinuxfs4
+  memory: 1G
+  disk_quota: 2G
+  no-route: true
+  instances: 0
+  buildpacks:
+  - opencode_supply_arm64
+  - java_buildpack
+  env:
+    JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ } }'
+```
+
+```bash
+set -e
+javac --release 17 Probe.java Handshake.java
+jar --create --file probe.jar --main-class Probe Probe.class Handshake.class
+cf target
+cf push -f packaged.yml --task
+cf run-task factory-f1-probe -m 1G -k 2G --name packaged-acp -c 'exec "$JAVA_HOME/bin/java" -Xmx192m -cp . Handshake'
+cf tasks factory-f1-probe
+cf logs factory-f1-probe --recent
+```
+
+The V3 build took 54 seconds. The full push took 66 seconds. Staging verified both SHA-256 values and reported a 204 MB droplet. OpenCode came from the supplied path with updates disabled. The probe checked its ARM64 ELF header and exact version.
+
+| Task | V3 elapsed | Result |
+| --- | --- | --- |
+| 10 · packaged-acp | 10 s | OpenCode 2.6.7 returned ACP protocol version 1. |
+| 11 · packaged-write | 12 s | Wrote a 36-byte marker. |
+| 12 · packaged-read | 9 s | Confirmed the marker was absent. |
+
+All three tasks succeeded. The cell confirmed container destruction. The staged app has zero running instances and no route. These observations cover a single trial. Task time includes scheduling and teardown.
+
+The interactive operator had administrator privileges. [Issue 22](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/22) tracks a dedicated dispatcher. [Issue 21](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21) covers the Spring AI harness and authenticated inference. This experiment stopped at ACP initialization.
