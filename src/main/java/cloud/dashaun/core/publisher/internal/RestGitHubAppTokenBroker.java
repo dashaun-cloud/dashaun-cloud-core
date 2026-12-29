@@ -119,8 +119,8 @@ class RestGitHubAppTokenBroker implements GitHubAppTokenBroker {
     String signAppJwt(String appId, String pem) {
         try {
             long now = clock.instant().getEpochSecond();
-            String headerJson = "{"alg":"RS256","typ":"JWT"}";
-            String payloadJson = "{"iat":" + (now - 60) + ","exp":" + (now + 540) + ","iss":"" + appId + ""}";
+            String headerJson = "{\"alg\":\"RS256\",\"typ\":\"JWT\"}";
+            String payloadJson = "{\"iat\":" + (now - 60) + ",\"exp\":" + (now + 540) + ",\"iss\":\"" + appId + "\"}";
             Base64.Encoder enc = Base64.getUrlEncoder().withoutPadding();
             String signingInput = enc.encodeToString(headerJson.getBytes(StandardCharsets.UTF_8))
                     + "." + enc.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
@@ -135,20 +135,18 @@ class RestGitHubAppTokenBroker implements GitHubAppTokenBroker {
     }
 
     private static PrivateKey parsePrivateKey(String pem) throws Exception {
-        String normalized = pem.replace("\n", "
-");
+        String normalized = pem.replace("\\n", "\n");
         boolean isPkcs1 = normalized.contains("BEGIN RSA PRIVATE KEY");
         String stripped = normalized
                 .replaceAll("-----BEGIN [A-Z ]+-----", "")
                 .replaceAll("-----END [A-Z ]+-----", "")
-                .replaceAll("\s+", "");
+                .replaceAll("\\s+", "");
         byte[] der = Base64.getDecoder().decode(stripped);
         byte[] pkcs8 = isPkcs1 ? wrapPkcs1InPkcs8(der) : der;
         return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
     }
 
     private static byte[] wrapPkcs1InPkcs8(byte[] pkcs1) {
-        // Minimal ASN.1 DER wrapper: SEQUENCE { INTEGER 0, SEQUENCE { rsaEncryption OID, NULL }, OCTET STRING pkcs1 }
         byte[] algId = new byte[] {
                 0x30, 0x0d,
                 0x06, 0x09, 0x2a, (byte) 0x86, 0x48, (byte) 0x86, (byte) 0xf7, 0x0d, 0x01, 0x01, 0x01,

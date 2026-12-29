@@ -35,12 +35,9 @@ class RestGitHubAppTokenBrokerTests {
         KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
         gen.initialize(2048);
         KeyPair pair = gen.generateKeyPair();
-        String pem = "-----BEGIN PRIVATE KEY-----
-"
-                + Base64.getMimeEncoder(64, "
-".getBytes(StandardCharsets.UTF_8)).encodeToString(pair.getPrivate().getEncoded())
-                + "
------END PRIVATE KEY-----";
+        String pem = "-----BEGIN PRIVATE KEY-----\n"
+                + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8)).encodeToString(pair.getPrivate().getEncoded())
+                + "\n-----END PRIVATE KEY-----";
 
         AtomicReference<String> capturedAuth = new AtomicReference<>();
         AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -53,8 +50,8 @@ class RestGitHubAppTokenBrokerTests {
             capturedBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             int code = responseStatus.get();
             byte[] resp = (code == 201
-                    ? "{"token":"ghs_ephemeral_test_123","expires_at":"2026-12-29T05:00:00Z","permissions":{"contents":"write","pull_requests":"write"}}"
-                    : "{"message":"denied"}").getBytes(StandardCharsets.UTF_8);
+                    ? "{\"token\":\"ghs_ephemeral_test_123\",\"expires_at\":\"2026-12-29T05:00:00Z\",\"permissions\":{\"contents\":\"write\",\"pull_requests\":\"write\"}}"
+                    : "{\"message\":\"denied\"}").getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
             ex.sendResponseHeaders(code, resp.length);
             try (OutputStream os = ex.getResponseBody()) {
@@ -102,31 +99,27 @@ class RestGitHubAppTokenBrokerTests {
                     props,
                     fixed);
 
-            // 1. Mints single-repo token and verifies RS256 signature with the public key
             ScopedInstallationToken minted = broker.mintRepositoryToken("dashaun/dashaun-hugo-src", TokenScope.PR_WRITER);
             assertThat(minted.token()).isEqualTo("ghs_ephemeral_test_123");
             assertThat(minted.toString()).doesNotContain("ghs_ephemeral_test_123");
             assertThat(minted.grantedPermissions()).containsEntry("contents", "write").containsEntry("pull_requests", "write");
-            assertThat(capturedBody.get()).contains(""repositories":["dashaun-hugo-src"]");
+            assertThat(capturedBody.get()).contains("\"repositories\":[\"dashaun-hugo-src\"]");
 
             String jwt = capturedAuth.get().substring("Bearer ".length());
-            String[] parts = jwt.split("\.");
+            String[] parts = jwt.split("\\.");
             assertThat(parts).hasSize(3);
             Signature verify = Signature.getInstance("SHA256withRSA");
             verify.initVerify(pair.getPublic());
             verify.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.UTF_8));
             assertThat(verify.verify(Base64.getUrlDecoder().decode(parts[2]))).isTrue();
 
-            // 2. Revokes token
             broker.revokeToken(minted.token());
             assertThat(revokeCalls.get()).isEqualTo(1);
 
-            // 3. Rejects unallowlisted other repository before calling GitHub
             assertThatThrownBy(() -> broker.mintRepositoryToken("dashaun/other-repo", TokenScope.CHECKOUT_READ_ONLY))
                     .isInstanceOf(GitHubAccessDeniedException.class)
                     .satisfies(ex -> assertThat(((GitHubAccessDeniedException) ex).statusCode()).isEqualTo(403));
 
-            // 4. Translates GitHub 401/403/422 denial into GitHubAccessDeniedException
             responseStatus.set(422);
             assertThatThrownBy(() -> broker.mintRepositoryToken("dashaun/dashaun-hugo-src", TokenScope.CHECKOUT_READ_ONLY))
                     .isInstanceOf(GitHubAccessDeniedException.class)
