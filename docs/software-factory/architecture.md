@@ -9,8 +9,8 @@ flowchart TD
  Core -. later .-> Broker[RabbitMQ]
  Broker --> Dispatch
  Dispatch --> Task[Disposable CF task]
- Task --> Tau[Tau CLI]
- Tau --> Router[Local inference gateway]
+ Task --> ACP[Spring AI ACP Harness Client] --> Editor[OpenCode]
+ Editor --> Router[Local inference gateway]
  Task --> Verify[Clean verification task]
  Verify --> Publisher[Trusted PR writer on CF]
  Publisher --> Git[GitHub]
@@ -25,7 +25,7 @@ flowchart TD
 | PostgreSQL | Mutable job state, leases, checkpoints and durable event publications. Enforce unique request IDs. |
 | Chronicle | Immutable sanitized outcomes and domain timelines. Keep detailed artifacts in restricted storage. |
 | Cloud Foundry | Stage worker toolchains with buildpacks. Run development checkouts, builds, reviews and PR creation in isolated tasks on Tetsube. |
-| Tau and local inference | Edit within a bounded workspace. Select models by measured quality, latency and cost. |
+| OpenCode and local inference | Edit within a bounded workspace. Select models by measured quality, latency and cost. |
 | Advisor Cloud | Own managed Spring upgrades, verification and release tags on its supported x64 host. Keep site publishing in GitHub Actions. |
 | GitHub | Store code, design, issues, PRs and the cross-repository queue. |
 | DevRel workflows | Consume sanitized evidence for articles, demonstrations and Greenroom. Confirm the platform repository before integration. |

@@ -12,6 +12,12 @@ Depends on no previous item.
 
 Run a harmless staged task in an isolated factory space. Record CPU architecture, stack, buildpacks, quotas, V3 task status and cleanup. Test GitHub and model endpoint connectivity without exposing credentials. Demonstrate cancellation.
 
+First prove Java lifecycle and isolation. Then stage native OpenCode. See the [field notes](../experiments/001-opencode-acp.md).
+
+### F16 · [OpenCode ACP and scoped inference](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21)
+
+Depends on F1. Use a blank workspace and a dedicated inference identity. Verify exact file contents and cleanup before introducing private source. F5 is a later comparison outside the critical path.
+
 ### F2 · [Define the project catalog and durable job contract](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11)
 
 Depends on no previous item.
@@ -44,9 +50,9 @@ Rerun validation on a clean checkout. Reject unauthorized paths, stale base or h
 
 ### F7 · Deliver the requested menu through existing GitHub Actions
 
-Depends on F4, F5, F6, F8.
+Depends on F4, F6, F8, F16.
 
-Run Tau on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence.
+Run OpenCode over ACP on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence.
 
 ### F8 · [Verify the PR and track the existing site deployment](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
 

@@ -10,6 +10,8 @@ Move Posts before Work on dashaun.com with development on Tetsube and publicatio
 
 F1 · [Prove disposable Cloud Foundry task execution on Tetsube](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/10)
 
+F16 · [OpenCode ACP and scoped inference](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21) · follows F1. Tau remains a comparison.
+
 F2 · [Define the project catalog and durable job contract](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11)
 
 F3 · [Stage a buildpack worker and prove a remote Hugo baseline](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/12)

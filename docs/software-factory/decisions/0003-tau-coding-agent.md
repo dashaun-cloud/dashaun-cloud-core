@@ -1,6 +1,6 @@
 # ADR 0003 · Tau coding agent
 
-Status: Proposed for the pilot
+Status: Deferred to comparison after the OpenCode ACP pilot. See [field notes](../experiments/001-opencode-acp.md).
 
 ## Decision
 
