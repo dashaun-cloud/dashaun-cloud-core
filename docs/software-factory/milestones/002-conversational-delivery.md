@@ -20,6 +20,8 @@ Depends on F8.
 
 Persist sanitized Chronicle events with job, revisions, checks and deployment links. Reconcile GitHub status from evidence. Test duplicate, missed and out-of-order events. Report stale work and redact private data.
 
+Verified on December 29, 2026 in [experiment 010](../experiments/010-chronicle-and-reconciliation.md) through pull requests #38 through #41 (71 PostgreSQL Testcontainers and Modulith tests, CodeQL, and `advisor-cloud/verify`).
+
 ## Recovery and evidence
 
 Pause intake and replay durable events from the last acknowledged checkpoint. Attach job IDs, test results, cleanup evidence and relevant revisions to the issues. Record a demonstration of conversational delivery for the community.

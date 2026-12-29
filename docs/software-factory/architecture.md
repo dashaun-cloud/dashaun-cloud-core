@@ -21,7 +21,7 @@ flowchart TD
 
 | System | Responsibility |
 | --- | --- |
-| Core | One Spring Boot 4.2.1.1 orchestration JVM. Implemented Spring Modulith modules include `chronicle`, `catalog`, `jobs`, `publisher`, `delivery`, `intake`, `security`, `agents`, `chaos`, `identity`, `github`, and `dtrack`, all verified by `ModularityTests`. |
+| Core | One Spring Boot 4.2.1.1 orchestration JVM. Implemented Spring Modulith modules include `chronicle`, `catalog`, `jobs`, `publisher`, `delivery`, `intake`, `reconcile`, `security`, `agents`, `chaos`, `identity`, `github`, and `dtrack`, all verified by `ModularityTests`. |
 | PostgreSQL | Mutable job state, leases, transition history, pause controls, publication records, SHA-bound PR checks, repository merge locks, delivery tracking, and durable event publications. Enforce unique request IDs. |
 | Chronicle | Immutable sanitized outcomes and domain timelines. Keep detailed artifacts in restricted storage. |
 | Cloud Foundry | Stage checksummed ARM64 worker toolchains with buildpacks (`opencode_supply_arm64`, `hugo_supply_arm64`, `java_buildpack`). Isolate worker runtimes in per-runtime spaces (`opencode`, and future `codex`, `goose`, `tau`) with dedicated dispatchers, while keeping `factory` for coordination, probes, and the isolated `factory-pr-writer` app. |
