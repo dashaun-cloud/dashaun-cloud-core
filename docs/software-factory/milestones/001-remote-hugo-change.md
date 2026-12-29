@@ -38,7 +38,7 @@ Package Java, Git, Hugo Extended and Dart Sass for the target CPU with verified 
 
 Depends on F3.
 
-Rehearse the isolated menu edit and verify all links and dynamic navigation behavior.
+Rehearse the isolated menu edit and verify all links and dynamic navigation behavior. See the [navigation swap rehearsal notes](../experiments/005-nav-swap-rehearsal.md).
 
 ### F5 · [Verify unattended one-shot coding in a disposable workspace](https://github.com/dashaun/tau-agent/issues/1)
 
