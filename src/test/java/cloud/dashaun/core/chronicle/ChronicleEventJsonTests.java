@@ -1,6 +1,7 @@
 package cloud.dashaun.core.chronicle;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.stream.Stream;
 
 import cloud.dashaun.core.chronicle.ChronicleEvent.Category;
@@ -98,6 +99,32 @@ class ChronicleEventJsonTests {
                         """
                         {"version":"1.2.0","tag":"v1.2.0","prerelease":false,"releaseUrl":"https://example.com/r",
                          "sbomUrl":"https://example.com/r.cdx.json"}
+                        """),
+                Arguments.of(Category.FACTORY,
+                        new EventDetails.FactoryOutcomeDetails(
+                                "job-123",
+                                "VERIFIED",
+                                "1111111111111111111111111111111111111111",
+                                "2222222222222222222222222222222222222222",
+                                "3333333333333333333333333333333333333333",
+                                null,
+                                5,
+                                "https://github.com/dashaun/dashaun-hugo-src/pull/5",
+                                "https://github.com/dashaun/dashaun-hugo-src/actions/runs/52460806464",
+                                "https://dashaun.com/",
+                                List.of("hugo-build", "menu-links", "smoke-http"),
+                                List.of()),
+                        """
+                        {"jobId":"job-123","outcome":"VERIFIED",
+                         "baseSha":"1111111111111111111111111111111111111111",
+                         "headSha":"2222222222222222222222222222222222222222",
+                         "mergeCommitSha":"3333333333333333333333333333333333333333",
+                         "recoveryCommitSha":null,"prNumber":5,
+                         "prUrl":"https://github.com/dashaun/dashaun-hugo-src/pull/5",
+                         "deploymentUrl":"https://github.com/dashaun/dashaun-hugo-src/actions/runs/52460806464",
+                         "liveUrl":"https://dashaun.com/",
+                         "passedChecks":["hugo-build","menu-links","smoke-http"],
+                         "failedChecks":[]}
                         """));
     }
 }
