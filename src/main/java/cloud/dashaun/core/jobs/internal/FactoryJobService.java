@@ -3,6 +3,7 @@ package cloud.dashaun.core.jobs.internal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,7 +44,7 @@ class FactoryJobService implements FactoryJobs {
         }
 
         ProjectEntry project = catalog.requireEnabled(submission.domain());
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         FactoryJob candidate = new FactoryJob(
                 UUID.randomUUID().toString(),
                 submission.requestId(),
@@ -113,7 +114,7 @@ class FactoryJobService implements FactoryJobs {
                     "Job " + jobId + " has cancellation requested and cannot advance to " + targetState);
         }
 
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         boolean clearLease = targetState.isTerminal()
                 || targetState == JobState.RETRY_PENDING
                 || targetState == JobState.BLOCKED;
@@ -160,7 +161,7 @@ class FactoryJobService implements FactoryJobs {
                     "Cannot lease job " + jobId + " in state " + current.state());
         }
 
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         boolean heldByOther = current.leaseOwner() != null
                 && !current.leaseOwner().equals(leaseOwner)
                 && current.leaseExpiresAt() != null
@@ -222,7 +223,7 @@ class FactoryJobService implements FactoryJobs {
                     "Cannot cancel terminal job " + jobId + " in state " + current.state());
         }
 
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         String trimmedReason = reason.trim();
         if (!current.state().isInFlight()) {
             FactoryJob cancelled = new FactoryJob(
@@ -295,7 +296,7 @@ class FactoryJobService implements FactoryJobs {
                     "Job " + jobId + " has cancellation requested and cannot retry");
         }
 
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (current.attempt() >= current.policy().maxAttempts()) {
             String quarantineReason = "Max attempts reached (" + current.attempt() + ")";
             FactoryJob quarantined = new FactoryJob(
