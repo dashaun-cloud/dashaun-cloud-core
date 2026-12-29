@@ -56,7 +56,7 @@ Rerun validation on a clean checkout. Reject unauthorized paths, stale base or h
 
 Depends on F4, F6, F8, F16, F17.
 
-Run OpenCode over ACP on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence.
+Run OpenCode over ACP on Tetsube, independently validate the menu, commit and open the PR there. Merge only after automated checks. Keep build-and-deploy.yml publishing to dashaun/dashaun.github.io. Verify all six links and Twitch behavior on production. Attach the workflow run, revisions and recovery evidence. See the [Factory 001 live delivery notes](../experiments/008-factory-001-live-delivery.md).
 
 ### F8 · [Verify the PR and track the existing site deployment](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/14)
 
