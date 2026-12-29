@@ -21,7 +21,7 @@ flowchart TD
 
 | System | Responsibility |
 | --- | --- |
-| Core | One Spring Boot 4.2.1.1 orchestration JVM. Implemented Spring Modulith modules include `chronicle`, `catalog`, `jobs`, `publisher`, `delivery`, `security`, `agents`, `chaos`, `identity`, `github`, and `dtrack`, all verified by `ModularityTests`. |
+| Core | One Spring Boot 4.2.1.1 orchestration JVM. Implemented Spring Modulith modules include `chronicle`, `catalog`, `jobs`, `publisher`, `delivery`, `intake`, `security`, `agents`, `chaos`, `identity`, `github`, and `dtrack`, all verified by `ModularityTests`. |
 | PostgreSQL | Mutable job state, leases, transition history, pause controls, publication records, SHA-bound PR checks, repository merge locks, delivery tracking, and durable event publications. Enforce unique request IDs. |
 | Chronicle | Immutable sanitized outcomes and domain timelines. Keep detailed artifacts in restricted storage. |
 | Cloud Foundry | Stage checksummed ARM64 worker toolchains with buildpacks (`opencode_supply_arm64`, `hugo_supply_arm64`, `java_buildpack`). Isolate worker runtimes in per-runtime spaces (`opencode`, and future `codex`, `goose`, `tau`) with dedicated dispatchers, while keeping `factory` for coordination, probes, and the isolated `factory-pr-writer` app. |
@@ -34,7 +34,7 @@ flowchart TD
 
 ## Interfaces
 
-Expose `factory_submit`, `factory_status`, `factory_projects`, `factory_diff`, `factory_evidence`, `factory_cancel` and `factory_history` (tracked in Factory 002 F9). Return a job ID at submission. Authorize every read and write per project.
+Expose `factory_submit`, `factory_status`, `factory_projects`, `factory_diff`, `factory_evidence`, `factory_cancel` and `factory_history` over authenticated HTTP (`/api/v1/factory/**`) and Streamable HTTP MCP (`POST /mcp`). Return a job ID at submission. Authorize every read and write per project.
 
 Persist `RECEIVED` -> `PLANNED` -> `QUEUED` -> `RUNNING` -> `VALIDATING` -> `REVIEWING` -> `MERGING` -> `DEPLOYING` -> `VERIFIED`. Record `RETRY_PENDING`, `BLOCKED`, `CANCELLED`, `QUARANTINED` and `ROLLED_BACK` explicitly. Reconcile unknown outcomes against Git and CF before retrying.
 

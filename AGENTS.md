@@ -1,6 +1,6 @@
 # dashaun-cloud-core
 
-- Goal: Deliver the Software Factory's single deployable Spring Modulith backend for dashaun.cloud, covering Chronicle, Dependency-Track reconciliation, project catalog, durable jobs, isolated publisher verification, and site delivery tracking.
+- Goal: Deliver the Software Factory's single deployable Spring Modulith backend for dashaun.cloud, covering Chronicle, Dependency-Track reconciliation, project catalog, durable jobs, isolated publisher verification, site delivery tracking, and authenticated HTTP/MCP intake.
 - Audience: Software Factory event producers, orchestrators, the dashaun.cloud timeline UI, and module maintainers.
 - Definition of done: Verified Spring Modulith boundaries (`ModularityTests`), PostgreSQL Flyway migrations and Testcontainers tests, Chronicle REST API, sample events, and Cloud Foundry manifest.
 - Deadline: No separate date specified in the project brief.

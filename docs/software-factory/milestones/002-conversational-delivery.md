@@ -12,6 +12,8 @@ Depends on F7.
 
 Authenticate callers. Implement submit, status, projects, diff, evidence, cancel and history. Submit from one client, disconnect, recover from another and verify one job and one delivery. Exercise a no-op repeat.
 
+Verified on December 29, 2026 in [experiment 009](../experiments/009-conversational-api-mcp.md) through pull requests #32 through #36 (65 PostgreSQL Testcontainers and Modulith tests, CodeQL, and `advisor-cloud/verify`).
+
 ### F10 · [Record verified outcomes and reconcile project status](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/16)
 
 Depends on F8.
