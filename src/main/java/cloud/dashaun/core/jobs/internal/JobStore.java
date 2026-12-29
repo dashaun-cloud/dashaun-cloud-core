@@ -97,6 +97,20 @@ class JobStore {
                 .optional();
     }
 
+    List<FactoryJob> findRecent(@Nullable String normalizedDomain, int limit) {
+        if (normalizedDomain == null || normalizedDomain.isBlank()) {
+            return jdbc.sql(SELECT_COLUMNS + " ORDER BY created_at DESC, id DESC LIMIT :limit")
+                    .param("limit", limit)
+                    .query(this::mapJob)
+                    .list();
+        }
+        return jdbc.sql(SELECT_COLUMNS + " WHERE domain = :domain ORDER BY created_at DESC, id DESC LIMIT :limit")
+                .param("domain", normalizedDomain)
+                .param("limit", limit)
+                .query(this::mapJob)
+                .list();
+    }
+
     List<FactoryJob> findActive() {
         return jdbc.sql(SELECT_COLUMNS + """
                  WHERE state NOT IN ('VERIFIED', 'CANCELLED', 'QUARANTINED', 'ROLLED_BACK')

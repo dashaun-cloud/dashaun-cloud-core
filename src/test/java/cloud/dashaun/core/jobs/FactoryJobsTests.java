@@ -237,6 +237,18 @@ class FactoryJobsTests {
         assertThat(job.state()).isEqualTo(JobState.QUARANTINED);
     }
 
+    @Test
+    void listsRecentJobsNewestFirstWithOptionalDomainFilter() {
+        FactoryJob first = jobs.submit(new JobSubmission("req-history-1", "dashaun.com", BASE_SHA, defaultPolicy(2))).job();
+        FactoryJob second = jobs.submit(new JobSubmission("req-history-2", "dashaun.com", BASE_SHA, defaultPolicy(2))).job();
+
+        assertThat(jobs.findRecent(null, 10)).extracting(FactoryJob::id).containsExactly(second.id(), first.id());
+        assertThat(jobs.findRecent("DASHAUN.COM.", 1)).extracting(FactoryJob::id).containsExactly(second.id());
+        assertThat(jobs.findRecent("other.example", 10)).isEmpty();
+        assertThatThrownBy(() -> jobs.findRecent(null, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> jobs.findRecent(null, 201)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private long jobCount() {
         return jdbc.sql("SELECT count(*) FROM factory_jobs").query(Long.class).single();
     }
