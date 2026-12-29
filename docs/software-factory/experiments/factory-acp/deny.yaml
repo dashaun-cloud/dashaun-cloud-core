@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: factory-acp-probe-deny
+  namespace: cf-workloads
+spec:
+  endpointSelector:
+    matchLabels:
+      cloudfoundry.org/app-guid: REPLACE_WITH_APP_GUID
+      cloudfoundry.org/workload-type: task
+  egressDeny:
+  - toEntities: [world, host, remote-node, kube-apiserver]
+  - toEndpoints:
+    - matchExpressions:
+      - {key: io.kubernetes.pod.namespace, operator: NotIn, values: [agentgateway-system]}
+    - matchLabels:
+        io.kubernetes.pod.namespace: agentgateway-system
+      matchExpressions:
+      - {key: app.kubernetes.io/name, operator: NotIn, values: [agentgateway-proxy]}

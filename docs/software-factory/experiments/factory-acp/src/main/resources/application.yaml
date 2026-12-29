@@ -1,0 +1,41 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+  ai:
+    acp:
+      harness:
+        runtime: opencode
+        workspace: /tmp/assignment
+        runtime-home: /tmp/acp
+        model: DeepSeek-V4.1-Flash-1214
+        timeout: 70s
+        provider:
+          id: openai
+          api-type: openai
+          base-url: http://127.0.0.1:19091/v1
+          api-key: local-only
+        environment:
+          inherit: false
+        permissions:
+          policy: deny
+        runtimes:
+          opencode:
+            env:
+              OPENCODE_DISABLE_AUTOUPDATE: "1"
+              OPENCODE_DISABLE_MODELS_FETCH: "1"
+              OPENCODE_DISABLE_SHARE: "1"
+            config:
+              share: disabled
+              autoupdate: false
+              enabled_providers: [acp]
+              permission:
+                "[*]": deny
+                edit: allow
+                read: allow
+                bash: deny
+                external_directory: deny
+                webfetch: deny
+logging:
+  level:
+    root: OFF
