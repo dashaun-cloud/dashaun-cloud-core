@@ -16,7 +16,11 @@ First prove Java lifecycle and isolation. Then stage native OpenCode. See the [f
 
 ### F16 · [OpenCode ACP and scoped inference](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21)
 
-Depends on F1. Use a blank workspace and a dedicated inference identity. Verify exact file contents and cleanup before introducing private source. F5 is a later comparison outside the critical path.
+Depends on F1. Use a blank workspace and a dedicated inference identity. Verify exact file contents and cleanup before introducing private source. F5 is a later comparison outside the critical path. See the [inference notes](../experiments/002-acp-inference.md).
+
+### F17 · [Scope unattended CF dispatch to the factory space](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/22)
+
+Depends on F1. Provision a dedicated runtime space (`opencode`) and a space-scoped dispatcher identity with zero production or admin rights. Verify scoped staging, simultaneous tasks, cancellation, rotation, UAA revocation behavior and immediate Cloud Controller role cutoff. See the [scoped dispatch notes](../experiments/003-scoped-cf-dispatch.md).
 
 ### F2 · [Define the project catalog and durable job contract](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11)
 

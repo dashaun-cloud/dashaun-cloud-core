@@ -12,6 +12,8 @@ F1 · [Prove disposable Cloud Foundry task execution on Tetsube](https://github.
 
 F16 · [OpenCode ACP and scoped inference](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/21) · follows F1. Tau remains a comparison.
 
+F17 · [Scope unattended CF dispatch to the factory space](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/22) · follows F1. Dedicated runtime space and dispatcher identity.
+
 F2 · [Define the project catalog and durable job contract](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11)
 
 F3 · [Stage a buildpack worker and prove a remote Hugo baseline](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/12)
