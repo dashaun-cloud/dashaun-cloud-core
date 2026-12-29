@@ -16,7 +16,7 @@ The service is built on Spring Boot 4.2.1.1, Spring Modulith 2.2.0, Java 25, Spr
 
 ## How is the Software Factory backend organized?
 
-One deployable Spring Boot application contains eleven Spring Modulith modules with strict compile-time and test-verified boundaries.
+One deployable Spring Boot application contains twelve Spring Modulith modules with strict compile-time and test-verified boundaries.
 
 | Module | Role |
 | --- | --- |
@@ -31,8 +31,9 @@ One deployable Spring Boot application contains eleven Spring Modulith modules w
 | Jobs | Persists durable Software Factory jobs, unique request IDs, leases, cancellation state, and transition history in PostgreSQL. |
 | Publisher | Verifies clean-checkout patches, enforces global and per-project pause switches, brokers repository-scoped GitHub App tokens, and enforces one commit and one PR per job. |
 | Delivery | Binds independent PR checks to base and head SHAs, serializes merges per repository, tracks existing GitHub Actions site deployments, runs smoke checks, and coordinates recovery. |
+| Intake | Exposes authenticated HTTP (`/api/v1/factory/**`) and Streamable HTTP MCP (`POST /mcp`) operations with per-project read/write authorization, redacted diffs, durable evidence, and idempotent no-op repeat detection. |
 
-Flyway manages the PostgreSQL schema from V1 through V7: [Chronicle events](src/main/resources/db/migration/V1__create_chronicle_events.sql), [release category](src/main/resources/db/migration/V2__add_release_category.sql), [Dependency-Track audit](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql), [LATEST audit action](src/main/resources/db/migration/V4__allow_latest_audit_action.sql), [durable factory jobs](src/main/resources/db/migration/V5__create_factory_jobs.sql), [publisher pause and publication records](src/main/resources/db/migration/V6__create_factory_publications.sql), and [PR verification, merge locks, and site deliveries](src/main/resources/db/migration/V7__create_factory_deliveries.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
+Flyway manages the PostgreSQL schema from V1 through V8: [Chronicle events](src/main/resources/db/migration/V1__create_chronicle_events.sql), [release category](src/main/resources/db/migration/V2__add_release_category.sql), [Dependency-Track audit](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql), [LATEST audit action](src/main/resources/db/migration/V4__allow_latest_audit_action.sql), [durable factory jobs](src/main/resources/db/migration/V5__create_factory_jobs.sql), [publisher pause and publication records](src/main/resources/db/migration/V6__create_factory_publications.sql), [PR verification, merge locks, and site deliveries](src/main/resources/db/migration/V7__create_factory_deliveries.sql), and [conversational intake metadata and diffs](src/main/resources/db/migration/V8__create_factory_intake.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
 
 ## What does the Chronicle REST API expose?
 
@@ -43,6 +44,14 @@ Flyway manages the PostgreSQL schema from V1 through V7: [Chronicle events](src/
 | `GET /api/v1/events` | Lists events across domains. Pass `domain` to filter the master timeline. |
 | `GET /api/v1/domains/{domain}/events` | Lists events for a single domain. |
 | `GET /api/v1/metrics/security` | Returns `avoided`, `patched`, `detected`, `prOpened`, and `averagePublishToPatchSeconds`. |
+| `GET /api/v1/factory/projects` | Lists allowlisted factory projects visible to the authenticated caller (`Authorization: Bearer` or `X-Factory-Token`). |
+| `POST /api/v1/factory/jobs` | Submits a durable factory job and handles idempotent no-op repeats. |
+| `GET /api/v1/factory/jobs` | Lists recent authorized jobs, optionally filtered by `domain` and `limit`. |
+| `GET /api/v1/factory/jobs/{jobId}` | Returns durable job, publication, and delivery status. |
+| `GET /api/v1/factory/jobs/{jobId}/diff` | Returns the secret-redacted unified diff and modified paths. |
+| `GET /api/v1/factory/jobs/{jobId}/evidence` | Returns transitions, SHA-bound checks, publication, and delivery evidence. |
+| `POST /api/v1/factory/jobs/{jobId}/cancel` | Requests idempotent cancellation for a queued or in-flight job. |
+| `POST /mcp` | Exposes `factory_submit`, `factory_status`, `factory_projects`, `factory_diff`, `factory_evidence`, `factory_cancel`, and `factory_history` over authenticated Streamable HTTP JSON-RPC 2.0. |
 
 Events use UUIDs or ULIDs and ISO 8601 timestamps. The seven event categories are `UPGRADE`, `SECURITY`, `RESTAGE`, `FEATURE`, `CHAOS`, `LAUNCH`, and `RELEASE`. The envelope's `category` selects the schema for its `details` JSONB payload.
 
