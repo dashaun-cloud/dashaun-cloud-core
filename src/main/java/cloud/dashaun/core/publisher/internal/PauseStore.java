@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import cloud.dashaun.core.catalog.ProjectEntry;
 import cloud.dashaun.core.publisher.PauseControl;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,7 +81,7 @@ class PauseStore implements PauseControl {
                 .optional();
     }
 
-    private void upsert(String scope, boolean paused, org.jspecify.annotations.@Nullable String reason) {
+    private void upsert(String scope, boolean paused, @Nullable String reason) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         jdbc.sql("""
                 INSERT INTO factory_pause_state (scope, paused, reason, updated_at)
