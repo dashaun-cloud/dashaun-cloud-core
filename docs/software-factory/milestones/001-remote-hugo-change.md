@@ -32,7 +32,7 @@ Resolve a domain to an allowlisted repository, build profile, checks and publish
 
 Depends on F1, F2.
 
-Package Java, Git, Hugo Extended and Dart Sass for the target CPU with verified checksums. Clone with submodules in a fresh CF task. Run the existing build twice. Verify isolation, cleanup and a failed build.
+Package Java, Git, Hugo Extended and Dart Sass for the target CPU with verified checksums. Clone with submodules in a fresh CF task. Run the existing build twice. Verify isolation, cleanup and a failed build. See the [Hugo worker baseline notes](../experiments/004-hugo-worker-baseline.md).
 
 ### F4 · Rehearse the navigation swap and test rendered output
 
