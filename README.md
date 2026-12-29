@@ -1,7 +1,7 @@
 # dashaun-cloud-core
 
 ![Java](https://img.shields.io/badge/Java-25-blue)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1.1-6DB33F)
 ![Spring Modulith](https://img.shields.io/badge/Spring%20Modulith-2.2.0-6DB33F)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1)
 ![Cloud Foundry](https://img.shields.io/badge/Cloud%20Foundry-Java%20Buildpack-2c80e8)
@@ -12,11 +12,11 @@
 
 dashaun-cloud-core is a self-hosted Spring Modulith backend for the [dashaun.cloud](https://dashaun.cloud) Software Factory. Its Chronicle API records dependency upgrades, security findings and patches, Cloud Foundry restages, features, chaos experiments, launches, and releases in an immutable PostgreSQL timeline across domains such as dashaun.group, dashaun.cc, and dashaun.dev. The master timeline answers what changed across the factory, and the per-domain timeline answers what changed for a specific site or environment.
 
-The service is built on Spring Boot 4.2.0, Spring Modulith 2.2.0, Java 25, Spring Data JDBC, PostgreSQL 16, Flyway, OpenTelemetry, and JSpecify. Releases are built to [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) with signed provenance and a CycloneDX SBOM submitted to OWASP Dependency-Track.
+The service is built on Spring Boot 4.2.1.1, Spring Modulith 2.2.0, Java 25, Spring Data JDBC, PostgreSQL 16, Flyway, OpenTelemetry, and JSpecify. Releases are built to [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) with signed provenance and a CycloneDX SBOM submitted to OWASP Dependency-Track.
 
 ## How is the Software Factory backend organized?
 
-One deployable Spring Boot application contains seven Spring Modulith modules with strict compile-time and test-verified boundaries.
+One deployable Spring Boot application contains eleven Spring Modulith modules with strict compile-time and test-verified boundaries.
 
 | Module | Role |
 | --- | --- |
@@ -27,8 +27,12 @@ One deployable Spring Boot application contains seven Spring Modulith modules wi
 | Identity | Defines the boundary for future GitHub OAuth2 sign-in. |
 | GitHub | Verifies signed GitHub webhook deliveries and records releases, Dependabot alerts, and merged Dependabot upgrades in the Chronicle. |
 | Dependency Track | Keeps OWASP Dependency-Track project versions aligned with what the Chronicle says is running in production by inactivating stale release versions. |
+| Catalog | Resolves normalized domains to allowlisted repositories, build profiles, required checks, and publisher configurations, failing closed on unknown or disabled domains. |
+| Jobs | Persists durable Software Factory jobs, unique request IDs, leases, cancellation state, and transition history in PostgreSQL. |
+| Publisher | Verifies clean-checkout patches, enforces global and per-project pause switches, brokers repository-scoped GitHub App tokens, and enforces one commit and one PR per job. |
+| Delivery | Binds independent PR checks to base and head SHAs, serializes merges per repository, tracks existing GitHub Actions site deployments, runs smoke checks, and coordinates recovery. |
 
-Flyway manages the PostgreSQL schema starting with the [Chronicle event table](src/main/resources/db/migration/V1__create_chronicle_events.sql), the [release category migration](src/main/resources/db/migration/V2__add_release_category.sql), and the [Dependency-Track reconciliation audit table](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
+Flyway manages the PostgreSQL schema from V1 through V7: [Chronicle events](src/main/resources/db/migration/V1__create_chronicle_events.sql), [release category](src/main/resources/db/migration/V2__add_release_category.sql), [Dependency-Track audit](src/main/resources/db/migration/V3__create_dtrack_reconcile_audit.sql), [LATEST audit action](src/main/resources/db/migration/V4__allow_latest_audit_action.sql), [durable factory jobs](src/main/resources/db/migration/V5__create_factory_jobs.sql), [publisher pause and publication records](src/main/resources/db/migration/V6__create_factory_publications.sql), and [PR verification, merge locks, and site deliveries](src/main/resources/db/migration/V7__create_factory_deliveries.sql). The event envelope uses relational columns, and each category stores a typed payload in PostgreSQL JSONB. Spring Modulith maintains a JDBC event publication registry for asynchronous listeners. Spring Boot Actuator exposes `/actuator/health`, `/actuator/info`, `/actuator/modulith`, and `/actuator/sbom/application`.
 
 ## What does the Chronicle REST API expose?
 
