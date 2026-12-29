@@ -1,0 +1,142 @@
+package cloud.dashaun.core.publisher.internal;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import cloud.dashaun.core.jobs.FactoryJob;
+import cloud.dashaun.core.publisher.PatchProposal;
+import cloud.dashaun.core.publisher.PatchVerificationException;
+import cloud.dashaun.core.publisher.PatchVerificationException.Reason;
+import cloud.dashaun.core.publisher.PatchVerifier;
+import cloud.dashaun.core.publisher.VerifiedPatch;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+@Component
+class StrictPatchVerifier implements PatchVerifier {
+
+    private static final Pattern DIFF_GIT_HEADER = Pattern.compile("^diff --git a/(.+) b/(.+)$");
+    private static final Pattern PROTECTED_BRANCH = Pattern.compile("^(main|master|production|release/.*)$");
+    private static final Pattern JOB_BRANCH = Pattern.compile("^factory/[a-zA-Z0-9._/-]{3,110}$");
+    private static final List<Pattern> SECRET_PATTERNS = List.of(
+            Pattern.compile("gh[pousr]_[A-Za-z0-9_]{20,}"),
+            Pattern.compile("github_pat_[A-Za-z0-9_]{20,}"),
+            Pattern.compile("AKIA[0-9A-Z]{16}"),
+            Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+            Pattern.compile("(?i)bearer\\s+[A-Za-z0-9._-]{20,}"),
+            Pattern.compile("eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"),
+            Pattern.compile("(?i)(password|secret|api[_-]?key|access[_-]?token)\\s*[:=]\\s*[\"']?[A-Za-z0-9/+._-]{12,}"));
+
+    @Override
+    public VerifiedPatch verify(FactoryJob job, PatchProposal proposal, @Nullable String liveHeadSha) {
+        if (!job.baseSha().equals(proposal.currentBaseSha())) {
+            throw new PatchVerificationException(Reason.STALE_BASE,
+                    "Base SHA moved: expected " + job.baseSha() + " but observed " + proposal.currentBaseSha());
+        }
+        if (proposal.expectedHeadSha() != null && liveHeadSha != null
+                && !proposal.expectedHeadSha().equals(liveHeadSha)) {
+            throw new PatchVerificationException(Reason.STALE_HEAD,
+                    "Branch head moved: expected " + proposal.expectedHeadSha() + " but observed " + liveHeadSha);
+        }
+        if (proposal.targetBranch().equals(job.defaultBranch())
+                || PROTECTED_BRANCH.matcher(proposal.targetBranch()).matches()
+                || !JOB_BRANCH.matcher(proposal.targetBranch()).matches()) {
+            throw new PatchVerificationException(Reason.PROTECTED_BRANCH,
+                    "Target branch is not a permitted factory branch: " + proposal.targetBranch());
+        }
+        if (proposal.unifiedDiff().isBlank()) {
+            throw new PatchVerificationException(Reason.EMPTY_PATCH, "Unified diff must not be blank");
+        }
+
+        Set<String> patchPaths = new LinkedHashSet<>();
+        List<String> lines = proposal.unifiedDiff().lines().toList();
+        for (String line : lines) {
+            if (line.startsWith("new file mode 120000")
+                    || line.startsWith("new file mode 160000")
+                    || (line.startsWith("index ") && (line.endsWith(" 120000") || line.endsWith(" 160000")))) {
+                throw new PatchVerificationException(Reason.UNSUPPORTED_FILE_MODE,
+                        "Symlinks and gitlink mode changes are rejected");
+            }
+            Matcher header = DIFF_GIT_HEADER.matcher(line);
+            if (header.matches()) {
+                String pathA = validatePath(header.group(1));
+                String pathB = validatePath(header.group(2));
+                patchPaths.add(pathA);
+                patchPaths.add(pathB);
+                continue;
+            }
+            if (line.startsWith("rename from ") || line.startsWith("rename to ")) {
+                String renamed = line.substring(line.indexOf(' ', 7) + 1);
+                patchPaths.add(validatePath(renamed));
+                continue;
+            }
+            if (line.startsWith("+") && !line.startsWith("+++")) {
+                String addedContent = line.substring(1);
+                for (Pattern secret : SECRET_PATTERNS) {
+                    if (secret.matcher(addedContent).find()) {
+                        throw new PatchVerificationException(Reason.SECRET_LEAKAGE,
+                                "Potential secret detected in added patch content");
+                    }
+                }
+            }
+        }
+
+        if (patchPaths.isEmpty()) {
+            throw new PatchVerificationException(Reason.EMPTY_PATCH, "No diff file headers found in unified diff");
+        }
+
+        List<String> allowedPaths = job.policy().allowedPaths();
+        for (String path : patchPaths) {
+            if (!isPathAllowed(path, allowedPaths)) {
+                throw new PatchVerificationException(Reason.UNAUTHORIZED_PATH,
+                        "Path is outside job allowlist: " + path);
+            }
+        }
+
+        Set<String> workspaceFiles = new LinkedHashSet<>();
+        for (String wsFile : proposal.workspaceChangedFiles()) {
+            workspaceFiles.add(validatePath(wsFile));
+        }
+        if (!workspaceFiles.equals(patchPaths)) {
+            throw new PatchVerificationException(Reason.UNEXPECTED_FILES,
+                    "Clean checkout files " + workspaceFiles + " do not match verified patch paths " + patchPaths);
+        }
+
+        return new VerifiedPatch(
+                job.id(),
+                job.repository(),
+                job.baseSha(),
+                proposal.targetBranch(),
+                new ArrayList<>(patchPaths),
+                proposal.unifiedDiff());
+    }
+
+    private static String validatePath(String raw) {
+        String path = raw.trim();
+        if (path.isEmpty() || path.startsWith("/") || path.startsWith("\\")
+                || path.contains("..") || path.contains("\0") || path.startsWith(".git/") || path.equals(".git")) {
+            throw new PatchVerificationException(Reason.PATH_TRAVERSAL, "Invalid or unsafe path: " + path);
+        }
+        return path;
+    }
+
+    private static boolean isPathAllowed(String path, List<String> allowedPaths) {
+        if (allowedPaths.isEmpty()) {
+            return false;
+        }
+        for (String allowed : allowedPaths) {
+            if (allowed.endsWith("/")) {
+                if (path.startsWith(allowed)) {
+                    return true;
+                }
+            } else if (path.equals(allowed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
