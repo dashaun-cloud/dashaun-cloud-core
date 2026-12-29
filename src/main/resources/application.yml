@@ -29,6 +29,24 @@ dtrack:
     action: ${DTRACK_RECONCILE_ACTION:INACTIVATE}
     interval: ${DTRACK_RECONCILE_INTERVAL:1h}
 
+factory:
+  catalog:
+    projects:
+      - domain: dashaun.com
+        repository: dashaun/dashaun-hugo-src
+        default-branch: main
+        build-profile: hugo-extended
+        checks:
+          - hugo-build
+          - menu-links
+          - smoke-http
+        publisher:
+          type: GITHUB_ACTIONS_EXISTING
+          target: dashaun/dashaun.github.io
+          workflow: build-and-deploy.yml
+        policy-version: factory-001-v1
+        enabled: true
+
 management:
   endpoints:
     web:
