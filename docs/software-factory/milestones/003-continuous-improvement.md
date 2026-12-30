@@ -12,6 +12,8 @@ Depends on F8.
 
 Keep the x64 Advisor runtime in place. Define a tested external verification result contract for allowlisted repositories. Reject unknown repositories and stale revisions. Preserve existing release ownership. Do not enable new personal repositories by default.
 
+Verified on December 30, 2026 in [experiment 012](../experiments/012-advisor-verification-handoff.md) through `dashaun-cloud/advisor-cloud` pull requests #50 and #51 (CodeQL and live x64 `advisor-cloud/verify`).
+
 ### F12 · [Dispatch bounded specialist work through RabbitMQ](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/17)
 
 Depends on F9, F10.
@@ -32,4 +34,4 @@ Stop scheduling, isolate failed messages and restore the previous healthy releas
 
 ## Independent delivery improvement
 
-[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. Factory 001 can ship through the existing GitHub Actions workflow without waiting for F15.
+[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. Factory 001 can ship through the existing GitHub Actions workflow without waiting for F15. Production site publishing switched from Hugo to JBake (`dashaun/jbake-src`) on December 29, 2026; confirm whether F15 should be retargeted to JBake or retired.
