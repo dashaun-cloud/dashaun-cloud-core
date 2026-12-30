@@ -1,6 +1,6 @@
 # ADR 0004 · Event driven communication
 
-Status: Accepted for Factory 001 (direct dispatch); RabbitMQ deferred to Factory 003
+Status: Accepted (direct dispatch default; isolated-vhost RabbitMQ outbox implemented in Factory 003 F12)
 
 ## Decision
 
