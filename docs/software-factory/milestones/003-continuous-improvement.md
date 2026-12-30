@@ -18,6 +18,8 @@ Depends on F9, F10.
 
 Prove outbox delivery, deduplication, dead-letter handling, retry limits and replay after worker loss. Check broker isolation before reuse. Demonstrate direct dispatch fallback without duplicate work.
 
+Verified on December 29, 2026 in [experiment 011](../experiments/011-rabbitmq-specialist-dispatch.md) through pull requests #43 through #46 (76 PostgreSQL, RabbitMQ 4.x Testcontainers, and Modulith tests, CodeQL, and `advisor-cloud/verify`).
+
 ### F13 · [Schedule continuous review, patching and small improvements](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/18)
 
 Depends on F11, F12.
