@@ -50,6 +50,20 @@ factory:
           workflow: build-and-deploy.yml
         policy-version: factory-001-v1
         enabled: true
+      - domain: core.dashaun.cloud
+        repository: dashaun-cloud/dashaun-cloud-core
+        default-branch: main
+        build-profile: java25-maven
+        checks:
+          - test
+          - CodeQL
+          - advisor-cloud/verify
+        publisher:
+          type: CF_DEPLOY_VERIFIED
+          target: dashaun-cloud/prod
+          workflow: deploy.yml
+        policy-version: factory-003-v1
+        enabled: false
 
 management:
   health:

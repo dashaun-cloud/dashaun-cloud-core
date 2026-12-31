@@ -45,7 +45,15 @@ class RestGitHubAppTokenBrokerTests {
         AtomicInteger responseStatus = new AtomicInteger(201);
 
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/app/installations/999/access_tokens", ex -> {
+        AtomicInteger installationId = new AtomicInteger(321);
+        server.createContext("/repos/dashaun/dashaun-hugo-src/installation", ex -> {
+            byte[] data = ("{\"id\":" + installationId.get() + "}").getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, data.length);
+            ex.getResponseBody().write(data);
+            ex.close();
+        });
+        server.createContext("/app/installations/321/access_tokens", ex -> {
             capturedAuth.set(ex.getRequestHeaders().getFirst("Authorization"));
             capturedBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             int code = responseStatus.get();
@@ -120,6 +128,10 @@ class RestGitHubAppTokenBrokerTests {
                     .isInstanceOf(GitHubAccessDeniedException.class)
                     .satisfies(ex -> assertThat(((GitHubAccessDeniedException) ex).statusCode()).isEqualTo(403));
 
+            installationId.set(0);
+            assertThatThrownBy(() -> broker.mintRepositoryToken("dashaun/dashaun-hugo-src", TokenScope.PR_WRITER))
+                    .isInstanceOf(IllegalStateException.class);
+            installationId.set(321);
             responseStatus.set(422);
             assertThatThrownBy(() -> broker.mintRepositoryToken("dashaun/dashaun-hugo-src", TokenScope.CHECKOUT_READ_ONLY))
                     .isInstanceOf(GitHubAccessDeniedException.class)
