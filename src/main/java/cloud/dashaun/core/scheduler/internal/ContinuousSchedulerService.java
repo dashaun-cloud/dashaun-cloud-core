@@ -144,7 +144,7 @@ class ContinuousSchedulerService implements ContinuousScheduler {
 
             ProjectEntry project = catalog.requireEnabled(item.domain());
             JobPolicy policy = new JobPolicy(
-                    project.policyVersion(), "opencode", item.maxAttempts(), 300, item.allowedPaths(), 3);
+                    project.policyVersion(), item.dedupeKey().startsWith("core-docs-") ? "codex" : "opencode", item.maxAttempts(), 300, item.allowedPaths(), 3);
             FactoryJob job = jobs.submit(new JobSubmission(
                     "sched-" + item.dedupeKey(), project.domain(), item.baseSha(), policy)).job();
             String dispatchKey = "sched-dispatch:" + item.id() + ":attempt:" + (item.attempts() + 1);
