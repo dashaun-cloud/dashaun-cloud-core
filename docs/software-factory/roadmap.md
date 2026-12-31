@@ -44,6 +44,8 @@ F11 · [Define verification handoff for explicitly registered projects](https://
 
 F12 · [Dispatch bounded specialist work through RabbitMQ](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/17)
 
+[Core bootstrap #49](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/49) must pass before F13. See the [verification record](milestones/003-continuous-improvement.md#core-bootstrap).
+
 F13 · [Schedule continuous review, patching and small improvements](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/18)
 
 ## [Factory 004 · Automated storytelling](milestones/004-automated-storytelling.md)
@@ -56,4 +58,4 @@ F14 · [Generate a weekly engineering digest and replayable demo](https://github
 
 ## Independent delivery improvement
 
-[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. Factory 001 can ship through the existing GitHub Actions workflow without waiting for F15.
+[F15 · Reusable Hugo verification and deployment](https://github.com/dashaun-cloud/.github/issues/6) belongs to Factory 003. Test the shared workflows with a sample caller. Adopt them in a separate change after parity and rollback tests. The site now uses JBake. Confirm the intended caller before adopting a Hugo workflow.

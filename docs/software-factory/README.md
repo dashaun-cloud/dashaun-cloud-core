@@ -2,7 +2,7 @@
 
 Give a conversational client a change request. Let Cloud Foundry execute it while the laptop is offline. Return a verified result, recovery evidence and a story that another developer can reproduce.
 
-Start with the [roadmap](roadmap.md) and the [private project](https://github.com/users/dashaun/projects/4). The first two independent assignments are [task execution](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/10) and [job contracts](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/11).
+Start with the [roadmap](roadmap.md) and the [private project](https://github.com/users/dashaun/projects/4). Check the board for active claims and dependencies. See [Factory 003](milestones/003-continuous-improvement.md) for Core bootstrap evidence and remaining checks.
 
 ## Agent operating procedure
 

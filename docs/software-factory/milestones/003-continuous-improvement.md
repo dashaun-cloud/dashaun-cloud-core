@@ -22,9 +22,36 @@ Prove outbox delivery, deduplication, dead-letter handling, retry limits and rep
 
 Verified on December 29, 2026 in [experiment 011](../experiments/011-rabbitmq-specialist-dispatch.md) through pull requests #43 through #46 (76 PostgreSQL, RabbitMQ 4.x Testcontainers, and Modulith tests, CodeQL, and `advisor-cloud/verify`).
 
+### Core bootstrap
+
+[Issue #49](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/49) tracks the prerequisite for F13.
+[PR #50](https://github.com/dashaun-cloud/dashaun-cloud-core/pull/50) merged as `9abf8446`.
+[Deployment 52904620742](https://github.com/dashaun-cloud/dashaun-cloud-core/actions/runs/52904620742) shipped v0.1.24.
+The production release label matched the run and health returned `UP`.
+The release defines `core.dashaun.cloud` with `enabled: false` and preserves the Hugo entry.
+
+- The Codex dispatcher sees only its worker space. Production lookup returned resource not found.
+- On Tetsube, `core-java-native` uses cflinuxfs4 ARM64, Git from the Hugo supply buildpack, Java 25 and Maven.
+  The amd64 trial timed out during dependency resolution.
+- Tasks `f003-0049-arm` and `f003-0049-recheck` passed Modulith and token broker tests on the baseline and candidate.
+  [CI](https://github.com/dashaun-cloud/dashaun-cloud-core/actions/runs/52901282735) passed all 76 tests, including PostgreSQL and RabbitMQ.
+- The writer resolves the installation for the allowlisted repository. A test token listed only Core.
+  GitHub denied a cross-account request. The isolated writer compared three file hashes and checked both revisions.
+  Task `f003-0049-publish2` opened one PR. The dispatcher revoked the temporary tokens and cleared the writer environment.
+- Advisor verifies same-repository PRs from `dashaun-factory-writer[bot]` on Core through a separate verification run.
+  The fleet author list stays unchanged. CodeQL and Cloud Foundry verification passed on `16f9c404`.
+
+#### Activation checks
+
+1. Use an isolated configuration with a Core-only caller. Verify that disabled Core rejects work.
+2. Enable Core in that configuration. Check authenticated resolution and denial for unauthorized callers and repositories.
+3. Submit an already satisfied request and replay its ID. Verify one job, no PR and no release.
+4. Pause intake and restore the prior catalog. Confirm Core rejects work again and the existing entry is unchanged.
+5. Attach job IDs, revisions, cleanup and rollback evidence to #49 before proposing production activation through the verified pipeline.
+
 ### F13 · [Schedule continuous review, patching and small improvements](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/18)
 
-Depends on F11, F12.
+Depends on F11, F12 and [Core bootstrap #49](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/49).
 
 Prioritize incidents, patches and explicit requests. Bound concurrency, GPU usage, retries and changes per repository. Test a vulnerability update, verification, rollback, quarantine and pause. Track cost per accepted change and intervention rate.
 

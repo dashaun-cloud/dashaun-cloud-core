@@ -24,10 +24,10 @@ flowchart TD
 | Core | One Spring Boot 4.2.1.1 orchestration JVM. Implemented Spring Modulith modules include `chronicle`, `catalog`, `jobs`, `publisher`, `delivery`, `intake`, `reconcile`, `dispatch`, `security`, `agents`, `chaos`, `identity`, `github`, and `dtrack`, all verified by `ModularityTests`. |
 | PostgreSQL | Mutable job state, leases, transition history, pause controls, publication records, SHA-bound PR checks, repository merge locks, delivery tracking, and durable event publications. Enforce unique request IDs. |
 | Chronicle | Immutable sanitized outcomes and domain timelines. Keep detailed artifacts in restricted storage. |
-| Cloud Foundry | Stage checksummed ARM64 worker toolchains with buildpacks (`opencode_supply_arm64`, `hugo_supply_arm64`, `java_buildpack`). Isolate worker runtimes in per-runtime spaces (`opencode`, and future `codex`, `goose`, `tau`) with dedicated dispatchers, while keeping `factory` for coordination, probes, and the isolated `factory-pr-writer` app. |
+| Cloud Foundry | Stage checksummed ARM64 worker toolchains with buildpacks (`opencode_supply_arm64`, `hugo_supply_arm64`, `java_buildpack`). Isolate worker runtimes in per-runtime spaces (`opencode`, `codex`, and future `goose`, `tau`) with dedicated dispatchers, while keeping `factory` for coordination, probes, and the isolated `factory-pr-writer` app. |
 | OpenCode and local inference | Edit within a bounded workspace over ACP using authenticated local AgentGateway tokens (`factoryacp`). Select models by measured quality, latency and cost. |
 | Advisor Cloud | Own managed Spring upgrades, verification and release tags (`CF_DEPLOY_VERIFIED`) on its supported x64 host. Keep site publishing in GitHub Actions. |
-| GitHub | Store code, design, issues, PRs, the cross-repository queue, and the private `dashaun-factory-writer` GitHub App for single-repository installation tokens. |
+| GitHub | Store code, design, issues, PRs, the cross-repository queue, and the public `dashaun-factory-writer` GitHub App. Resolve the installation for each enabled repository and limit each token to that repository. |
 | DevRel workflows | Consume sanitized evidence for articles, demonstrations and Greenroom. Confirm the platform repository before integration. |
 | dashaun-cloud/.github | Maintain versioned reusable verification and delivery workflows. Site repositories own thin callers and deployment configuration. |
 | Shared memory | Point agents to the canonical plan and record durable preferences. |
