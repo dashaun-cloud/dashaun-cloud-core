@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = { FactoryHttpController.class, FactoryMcpController.class })
+@RestControllerAdvice(assignableTypes = { FactoryHttpController.class, FactoryMcpController.class, CoreDocsQueue.class })
 class FactoryIntakeExceptionHandler {
 
     @ExceptionHandler(UnauthorizedCallerException.class)
