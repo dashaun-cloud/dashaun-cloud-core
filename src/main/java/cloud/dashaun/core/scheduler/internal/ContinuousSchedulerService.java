@@ -39,6 +39,7 @@ class ContinuousSchedulerService implements ContinuousScheduler {
     private final SchedulerStore store;
     private final SchedulerProperties properties;
     private final Clock clock;
+    private final Optional<CoreDocsHandoff> docsHandoff;
 
     ContinuousSchedulerService(
             ProjectCatalog catalog,
@@ -47,7 +48,7 @@ class ContinuousSchedulerService implements ContinuousScheduler {
             PauseControl pauseControl,
             SchedulerStore store,
             SchedulerProperties properties,
-            Clock clock) {
+            Clock clock, Optional<CoreDocsHandoff> docsHandoff) {
         this.catalog = catalog;
         this.jobs = jobs;
         this.dispatcher = dispatcher;
@@ -55,6 +56,7 @@ class ContinuousSchedulerService implements ContinuousScheduler {
         this.store = store;
         this.properties = properties;
         this.clock = clock;
+        this.docsHandoff = docsHandoff;
     }
 
     @Override
@@ -144,7 +146,7 @@ class ContinuousSchedulerService implements ContinuousScheduler {
 
             ProjectEntry project = catalog.requireEnabled(item.domain());
             JobPolicy policy = new JobPolicy(
-                    project.policyVersion(), "opencode", item.maxAttempts(), 300, item.allowedPaths(), 3);
+                    project.policyVersion(), docsHandoff.isPresent() && CoreDocsHandoff.matches(item) ? "codex" : "opencode", item.maxAttempts(), 300, item.allowedPaths(), 3);
             FactoryJob job = jobs.submit(new JobSubmission(
                     "sched-" + item.dedupeKey(), project.domain(), item.baseSha(), policy)).job();
             String dispatchKey = "sched-dispatch:" + item.id() + ":attempt:" + (item.attempts() + 1);
