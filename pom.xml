@@ -17,6 +17,7 @@
     <description>Software Factory backend for dashaun.cloud</description>
 
     <properties>
+        <byte-buddy.version>1.18.18</byte-buddy.version>
         <jackson-bom.version>3.1.10</jackson-bom.version>
         <jakarta-xml-bind.version>4.0.6</jakarta-xml-bind.version>
         <java-cfenv.version>4.0.3</java-cfenv.version>
