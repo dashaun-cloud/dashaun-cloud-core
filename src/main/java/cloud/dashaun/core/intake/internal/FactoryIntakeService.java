@@ -26,7 +26,9 @@ import cloud.dashaun.core.jobs.JobPolicy;
 import cloud.dashaun.core.jobs.JobState;
 import cloud.dashaun.core.jobs.JobSubmission;
 import cloud.dashaun.core.jobs.SubmitResult;
+import cloud.dashaun.core.publisher.PauseControl;
 import cloud.dashaun.core.publisher.PublicationRecord;
+import cloud.dashaun.core.publisher.PublisherPausedException;
 import cloud.dashaun.core.publisher.TrustedPrPublisher;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,7 @@ class FactoryIntakeService implements FactoryIntake {
     private final ProjectCatalog catalog;
     private final FactoryJobs jobs;
     private final TrustedPrPublisher publisher;
+    private final PauseControl pauseControl;
     private final SiteDeliveryCoordinator deliveryCoordinator;
     private final IntakeStore intakeStore;
     private final FactoryApiProperties properties;
@@ -50,6 +53,7 @@ class FactoryIntakeService implements FactoryIntake {
             ProjectCatalog catalog,
             FactoryJobs jobs,
             TrustedPrPublisher publisher,
+            PauseControl pauseControl,
             SiteDeliveryCoordinator deliveryCoordinator,
             IntakeStore intakeStore,
             FactoryApiProperties properties,
@@ -57,6 +61,7 @@ class FactoryIntakeService implements FactoryIntake {
         this.catalog = catalog;
         this.jobs = jobs;
         this.publisher = publisher;
+        this.pauseControl = pauseControl;
         this.deliveryCoordinator = deliveryCoordinator;
         this.intakeStore = intakeStore;
         this.properties = properties;
@@ -70,6 +75,10 @@ class FactoryIntakeService implements FactoryIntake {
             throw new ForbiddenProjectException("Caller " + caller.subject() + " cannot write to project " + request.domain());
         }
         ProjectEntry project = catalog.requireEnabled(request.domain());
+        Optional<String> pauseReason = pauseControl.pauseReason(project.domain());
+        if (pauseReason.isPresent()) {
+            throw new PublisherPausedException("Factory intake is paused for " + project.domain() + ": " + pauseReason.get());
+        }
 
         Optional<FactoryJob> byRequestId = jobs.findByRequestId(request.requestId());
         if (byRequestId.isPresent()) {
