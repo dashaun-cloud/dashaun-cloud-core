@@ -49,6 +49,8 @@ The release defines `core.dashaun.cloud` with `enabled: false` and preserves the
 4. Pause intake and restore the prior catalog. Confirm Core rejects work again and the existing entry is unchanged.
 5. Attach job IDs, revisions, cleanup and rollback evidence to #49 before proposing production activation through the verified pipeline.
 
+Completed on December 31, 2026: PR #53 (`7ae7222855eef901a2af211f56040da0997d4d26`, CI run `52991611316`) verified disabled rejection, authenticated Core-only resolution, unauthorized caller and repository denials, no-op submission and replay (one job, zero PRs, zero deliveries), pause rejection, and catalog rollback preserving `dashaun.com`. Core registration is now enabled on `main` (`core.dashaun.cloud`, `CF_DEPLOY_VERIFIED` via `deploy.yml`); rollback sets `factory.catalog.projects[1].enabled` back to `false` or reverts the activation merge commit.
+
 ### F13 · [Schedule continuous review, patching and small improvements](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/18)
 
 Depends on F11, F12 and [Core bootstrap #49](https://github.com/dashaun-cloud/dashaun-cloud-core/issues/49).
