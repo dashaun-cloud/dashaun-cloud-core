@@ -57,6 +57,8 @@ Depends on F11, F12 and [Core bootstrap #49](https://github.com/dashaun-cloud/da
 
 Prioritize incidents, patches and explicit requests. Bound concurrency, GPU usage, retries and changes per repository. Test a vulnerability update, verification, rollback, quarantine and pause. Track cost per accepted change and intervention rate.
 
+Verified on December 31, 2026 in [experiment 013](../experiments/013-continuous-bounded-scheduler.md) through pull requests #55, #57, and #59 (CI run `52996993532`, 79 PostgreSQL, RabbitMQ 4.x Testcontainers, and Modulith tests, CodeQL, and `advisor-cloud/verify`).
+
 ## Recovery and evidence
 
 Stop scheduling, isolate failed messages and restore the previous healthy release. Attach job IDs, test results, cleanup evidence and relevant revisions to the issues. Record a demonstration of continuous improvement for the community.
