@@ -11,6 +11,7 @@ import cloud.dashaun.core.intake.FactoryIntake;
 import cloud.dashaun.core.intake.ForbiddenProjectException;
 import cloud.dashaun.core.jobs.InvalidJobTransitionException;
 import cloud.dashaun.core.jobs.JobNotFoundException;
+import cloud.dashaun.core.publisher.PublisherPausedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
@@ -117,7 +118,7 @@ class FactoryMcpController {
         } catch (ForbiddenProjectException ex) {
             return rpcError(HttpStatus.FORBIDDEN, id, -32003, ex.getMessage());
         } catch (JobNotFoundException | InvalidJobTransitionException | ProjectNotAllowedException
-                | IllegalArgumentException ex) {
+                | PublisherPausedException | IllegalArgumentException ex) {
             Map<String, Object> toolError = new LinkedHashMap<>();
             toolError.put("content", List.of(Map.of("type", "text", "text", ex.getMessage())));
             toolError.put("isError", true);

@@ -7,6 +7,7 @@ import cloud.dashaun.core.intake.ForbiddenProjectException;
 import cloud.dashaun.core.intake.UnauthorizedCallerException;
 import cloud.dashaun.core.jobs.InvalidJobTransitionException;
 import cloud.dashaun.core.jobs.JobNotFoundException;
+import cloud.dashaun.core.publisher.PublisherPausedException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,12 @@ class FactoryIntakeExceptionHandler {
     @ExceptionHandler(JobNotFoundException.class)
     ResponseEntity<Map<String, String>> notFound(JobNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PublisherPausedException.class)
+    ResponseEntity<Map<String, String>> paused(PublisherPausedException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", ex.getMessage()));
     }
 
