@@ -53,7 +53,6 @@ class RestGitHubAppTokenBroker implements GitHubAppTokenBroker {
             throw new GitHubAccessDeniedException(403, "Repository is not allowlisted for token minting: " + repository);
         }
         if (properties.appId() == null || properties.appId().isBlank()
-                || properties.installationId() == null
                 || properties.privateKeyPem() == null || properties.privateKeyPem().isBlank()) {
             throw new IllegalStateException("GitHub App broker credentials are not configured");
         }
@@ -66,8 +65,19 @@ class RestGitHubAppTokenBroker implements GitHubAppTokenBroker {
         body.put("permissions", scope.permissions());
 
         try {
+            String owner = repository.substring(0, repository.indexOf('/'));
+            String installation = restClient.get()
+                    .uri("/repos/{owner}/{repo}/installation", owner, repoName)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + appJwt)
+                    .header(HttpHeaders.ACCEPT, "application/vnd.github+json")
+                    .retrieve()
+                    .body(String.class);
+            long installationId = json.readTree(installation).path("id").asLong(0);
+            if (installationId <= 0) {
+                throw new IllegalStateException("Missing GitHub App installation ID");
+            }
             String response = restClient.post()
-                    .uri("/app/installations/{installationId}/access_tokens", properties.installationId())
+                    .uri("/app/installations/{installationId}/access_tokens", installationId)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + appJwt)
                     .header(HttpHeaders.ACCEPT, "application/vnd.github+json")
                     .header("X-GitHub-Api-Version", "2022-11-28")
