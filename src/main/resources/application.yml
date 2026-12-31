@@ -34,6 +34,8 @@ dtrack:
     interval: ${DTRACK_RECONCILE_INTERVAL:5m}
 
 factory:
+  core-docs:
+    enabled: ${FACTORY_CORE_DOCS_ENABLED:false}
   catalog:
     projects:
       - domain: dashaun.com
