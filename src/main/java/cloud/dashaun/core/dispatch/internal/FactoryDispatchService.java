@@ -12,6 +12,7 @@ import cloud.dashaun.core.dispatch.DispatchMessage;
 import cloud.dashaun.core.dispatch.DispatchMessage.DispatchMode;
 import cloud.dashaun.core.dispatch.DispatchMessage.Status;
 import cloud.dashaun.core.dispatch.FactoryDispatcher;
+import cloud.dashaun.core.dispatch.RoutedSpecialist;
 import cloud.dashaun.core.dispatch.SpecialistExecutor;
 import cloud.dashaun.core.jobs.FactoryJobs;
 import cloud.dashaun.core.jobs.JobNotFoundException;
@@ -25,6 +26,7 @@ class FactoryDispatchService implements FactoryDispatcher {
     private final FactoryJobs jobs;
     private final DispatchStore store;
     private final OutboxTransport transport;
+    private final List<RoutedSpecialist> handlers;
     private final SpecialistExecutor executor;
     private final DispatchProperties properties;
     private final TransactionTemplate tx;
@@ -34,6 +36,7 @@ class FactoryDispatchService implements FactoryDispatcher {
             FactoryJobs jobs,
             DispatchStore store,
             OutboxTransport transport,
+            List<RoutedSpecialist> handlers,
             SpecialistExecutor executor,
             DispatchProperties properties,
             TransactionTemplate tx,
@@ -41,6 +44,7 @@ class FactoryDispatchService implements FactoryDispatcher {
         this.jobs = jobs;
         this.store = store;
         this.transport = transport;
+        this.handlers = List.copyOf(handlers);
         this.executor = executor;
         this.properties = properties;
         this.tx = tx;
@@ -217,7 +221,8 @@ class FactoryDispatchService implements FactoryDispatcher {
         DispatchMessage leased = requireNonNull(claim.leased());
 
         try {
-            executor.execute(leased, leased.attempts());
+            var job = jobs.findById(leased.jobId()).orElseThrow(() -> new JobNotFoundException(leased.jobId()));
+            RoutedSpecialist.dispatch(handlers, executor, job, leased, leased.attempts());
         } catch (RuntimeException ex) {
             String error = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
             ProcessResult failure = requireNonNull(tx.execute(status -> {
