@@ -63,7 +63,7 @@ factory:
           target: dashaun-cloud/prod
           workflow: deploy.yml
         policy-version: factory-003-v1
-        enabled: false
+        enabled: true
 
 management:
   health:
